@@ -2,323 +2,437 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The DriveShare | Hire a car in Uganda, or put yours to work</title>
-<meta name="description" content="The DriveShare is a car-hire marketplace for Uganda. Hire self-drive or with a DriveShare driver, or earn from your idle car. Join the waitlist.">
-<meta property="og:title" content="The DriveShare">
-<meta property="og:description" content="Hire a car in Uganda, or put yours to work. Join the waitlist.">
-<meta property="og:type" content="website">
-<meta name="theme-color" content="#0B0B0B">
-<link rel="stylesheet" href="styles.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriveShare demo</title>
+<style>
+:root{--ink:#0b0b0b;--bg:#f4f4f2;--accent:#ffc72c;--muted:#666;--line:#e0e0da}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px;font-size:16px;line-height:1.5}
+header.top{background:var(--ink);color:#fff;padding:14px 16px 12px}
+.roles{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+.roles button{background:#222;color:#ddd;border:0;padding:7px 14px;border-radius:999px;font-weight:600;cursor:pointer;white-space:nowrap}
+.roles button.on{background:var(--accent);color:var(--ink)}
+main{padding:16px;max-width:720px;margin:auto}
+.auth{padding-top:24px}
+h1{margin:0 0 4px;font-size:30px;letter-spacing:-0.02em}
+h2{margin:6px 0 12px;font-size:24px}
+h3{margin:14px 0 8px;font-size:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card[onclick]{cursor:pointer}
+.btn{background:var(--accent);border:0;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer;font-size:15px;margin-top:8px;margin-right:6px;color:var(--ink)}
+.btn.ghost{background:#fff;border:1px solid var(--ink)}
+.link{background:none;border:0;padding:0;font-weight:600;cursor:pointer;margin-bottom:8px;font-size:15px;color:var(--ink)}
+.link.light{color:#fff}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;margin:4px 0 12px;background:#fff;font-family:inherit}
+label{display:block;font-weight:600;font-size:14px}
+label.check{display:flex;gap:8px;align-items:center;font-weight:500}
+label.check input{width:auto;margin:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.tag{font-size:12px;background:var(--bg);padding:4px 10px;border-radius:999px;font-weight:700;white-space:nowrap}
+.muted{color:var(--muted);font-size:14px}
+.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.line.total{border:0;font-weight:800;font-size:18px}
+.flash{background:var(--accent);padding:12px 14px;border-radius:10px;margin-bottom:12px;font-weight:600}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line)}
+.bottom button{flex:1;padding:14px 4px;border:0;background:none;font-weight:600;font-size:13px;cursor:pointer;color:var(--muted)}
+.bottom button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--accent)}
+</style>
 </head>
 <body>
+<div id="app"></div>
+<script>
+const ugx = n => 'UGX ' + Math.round(n).toLocaleString('en-US');
+const LABEL = {hirer:'Hirer', owner:'Owner', driver:'Driver', admin:'Admin'};
+const STATUS = {requested:'Waiting for owner', accepted:'Accepted', driver_assigned:'Driver assigned', active:'On the trip', completed:'Completed', declined:'Declined', cancelled:'Cancelled'};
+const TABS = {
+  hirer:[['browse','Browse'],['trips','My trips']],
+  owner:[['cars','My cars'],['requests','Requests'],['earn','Earnings']],
+  driver:[['drive','My trips']],
+  admin:[['approve','Approvals'],['bookings','Bookings'],['settings','Settings']]
+};
 
-<a class="skip-link" href="#main">Skip to content</a>
+/* ---------- Mock data (demo only) ---------- */
+const S = {
+  me:null, role:null, tab:'browse', carId:null, draft:null, msg:'', seq:100,
+  settings:{fee:0.10, townDriver:70000, upDriver:105000, overnight:60000, deposit:500000},
+  users:[
+    {id:'u1', username:'amina', name:'Amina Nakato', roles:['owner','driver','hirer'], driverStatus:'approved', city:'Kampala', permit:true},
+    {id:'u2', username:'brian', name:'Brian Okello', roles:['hirer'], city:'Entebbe', permit:true},
+    {id:'u3', username:'joseph', name:'Joseph Mugisha', roles:['driver'], driverStatus:'approved', city:'Kampala', permit:true},
+    {id:'u4', username:'peter', name:'Peter Ssemwogerere', roles:['driver'], driverStatus:'pending', city:'Mbarara', permit:true},
+    {id:'admin', username:'admin', name:'DriveShare Admin', roles:['admin'], city:'Kampala', permit:false}
+  ],
+  cars:[
+    {id:'c1', ownerId:'u1', make:'Toyota Premio', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:150000, driverOk:true, upOk:false, status:'live'},
+    {id:'c2', ownerId:'u1', make:'Toyota RAV4', type:'SUV', seats:5, trans:'Automatic', city:'Entebbe', daily:320000, driverOk:true, upOk:true, status:'live'},
+    {id:'c3', ownerId:'u1', make:'Toyota Land Cruiser', type:'4x4', seats:7, trans:'Automatic', city:'Kampala', daily:550000, driverOk:true, upOk:true, status:'pending'},
+    {id:'c4', ownerId:'u2', make:'Toyota Hiace', type:'Van', seats:14, trans:'Manual', city:'Jinja', daily:380000, driverOk:true, upOk:true, status:'live'},
+    {id:'c5', ownerId:'admin', make:'Toyota Corolla (DriveShare fleet)', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:140000, driverOk:true, upOk:false, status:'live'}
+  ],
+  bookings:[
+    {id:'b1', carId:'c2', hirerId:'u2', mode:'driver', zone:'upcountry', start:'2026-12-20', days:3, nights:2, dest:'Jinja', status:'requested', driverId:null},
+    {id:'b2', carId:'c1', hirerId:'u2', mode:'self', zone:'town', start:'2026-12-15', days:2, nights:0, dest:'', status:'accepted', driverId:null},
+    {id:'b3', carId:'c5', hirerId:'u2', mode:'driver', zone:'town', start:'2026-12-12', days:1, nights:0, dest:'Entebbe Airport', status:'driver_assigned', driverId:'u3'}
+  ]
+};
 
-<header class="site-header" id="siteHeader">
-  <div class="wrap nav">
-    <a class="brand" href="index.html" aria-label="The DriveShare home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l2-6a2 2 0 0 1 2-1.4h10a2 2 0 0 1 2 1.4l2 6"/><path d="M3 15h18v3H3z"/><circle cx="7.5" cy="18" r="1.3"/><circle cx="16.5" cy="18" r="1.3"/></svg>
-      </span>
-      The DriveShare
-    </a>
-    <nav class="nav-links" aria-label="Main">
-      <a href="#how">How it works</a>
-      <a href="#trust">Safety</a>
-      <a href="#price">Pricing</a>
-      <a href="#faq">Questions</a>
-    </nav>
-    <a class="btn btn-primary btn-small" href="#join">Join waitlist</a>
-  </div>
-</header>
+/* ---------- Helpers ---------- */
+const uById = id => S.users.find(u => u.id === id);
+const cById = id => S.cars.find(c => c.id === id);
+const me = () => uById(S.me);
+const hasRole = r => !!me() && me().roles.includes(r);
 
-<main id="main">
+function quote(c, d){
+  const days = Math.max(1, +d.days || 1), nights = Math.max(0, +d.nights || 0);
+  const rent = c.daily * days;
+  let drv = 0;
+  if (d.mode === 'driver'){
+    const up = d.zone === 'upcountry';
+    drv = (up ? S.settings.upDriver : S.settings.townDriver) * days + (up ? S.settings.overnight * nights : 0);
+  }
+  const fee = Math.round((rent + drv) * S.settings.fee);
+  return {rent, drv, fee, dep: d.mode === 'self' ? S.settings.deposit : 0, total: rent + drv + fee};
+}
+S.bookings.forEach(b => { const q = quote(cById(b.carId), b); b.rent = q.rent; b.total = q.total; });
 
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="pill reveal" style="--d:0">Launching in Kampala and Entebbe</p>
-        <h1 id="hero-title" class="reveal" style="--d:1">Hire a car in Uganda. <span>Or put yours to work.</span></h1>
-        <p class="lede reveal" style="--d:2">Drive yourself, or add a DriveShare driver for a daily fee. Every price is shown in UGX before you book.</p>
-        <div class="hero-actions reveal" style="--d:3">
-          <a class="btn btn-primary" href="#join">Join the waitlist</a>
-          <a class="btn btn-ghost" href="#how">See how it works</a>
-        </div>
-      </div>
+function modeText(b){
+  if (b.mode === 'self') return 'Self-drive';
+  return b.zone === 'upcountry' ? 'Driver, upcountry' : 'Driver, in town';
+}
 
-      <div class="hero-visual reveal" style="--d:2" aria-hidden="true">
-        <div class="ticket">
-          <div class="ticket-top">
-            <span class="chip">Self-drive or driver</span>
-            <span class="chip chip-dark">UGX</span>
-          </div>
-          <p class="ticket-title">Example weekend trip</p>
-          <dl class="ticket-lines">
-            <div><dt>Car, 2 days</dt><dd>UGX 300,000</dd></div>
-            <div><dt>DriveShare driver, 2 days</dt><dd>UGX 140,000</dd></div>
-            <div><dt>Service fee</dt><dd>Shown at booking</dd></div>
-          </dl>
-          <p class="ticket-note">Illustration only. Real prices are set by car owners.</p>
-        </div>
-        <svg class="road" viewBox="0 0 600 120" preserveAspectRatio="none">
-          <path d="M0 100 Q300 40 600 100" fill="none" stroke="currentColor" stroke-width="2" opacity=".15"/>
-          <path class="road-dash" d="M0 100 Q300 40 600 100" fill="none" stroke="var(--accent)" stroke-width="4" stroke-dasharray="18 18"/>
-        </svg>
-      </div>
+/* ---------- Login and accounts ---------- */
+function loginAs(id){ S.me = id; S.role = null; S.tab = null; render(); }
+function login(e){
+  e.preventDefault();
+  const un = e.target.username.value.trim().toLowerCase();
+  const u = S.users.find(x => x.username === un);
+  if (!u) S.msg = 'No account with that username. Try a demo login or create one.';
+  else { S.me = u.id; S.role = null; S.tab = null; }
+  render(); return false;
+}
+function signup(e){
+  e.preventDefault();
+  const f = e.target, un = f.username.value.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(un)){ S.msg = 'Usernames need 3 to 20 letters, numbers or underscores.'; render(); return false; }
+  if (S.users.some(x => x.username === un)){ S.msg = 'That username is taken. Choose another.'; render(); return false; }
+  const u = {id:'u' + (++S.seq), username:un, name:f.name.value.trim(), roles:['hirer'], city:f.city.value, permit:false};
+  S.users.push(u); S.me = u.id; S.role = null; S.tab = null;
+  S.msg = 'Welcome, ' + u.name + '. You can browse and book now.';
+  render(); return false;
+}
+function logout(){ S.me = null; render(); }
+function setRole(r){ S.role = r; S.tab = TABS[r][0][0]; S.carId = null; render(); }
+function go(t){ S.tab = t; S.carId = null; render(); }
+function addRole(r){
+  const u = me();
+  if (!u.roles.includes(r)) u.roles.push(r);
+  if (r === 'driver'){ u.driverStatus = 'pending'; S.msg = 'Driver application sent. An admin will review it.'; }
+  else S.msg = 'You are now an owner. List your first car.';
+  setRole(r);
+}
+function uploadPermit(){ me().permit = true; S.msg = 'Permit uploaded. Mock check passed.'; render(); }
+
+/* ---------- Render shell ---------- */
+function render(){
+  const app = document.getElementById('app');
+  if (!me()){ app.innerHTML = loginView(); return; }
+  if (!S.role || !hasRole(S.role)) S.role = me().roles[0];
+  const tabs = [...TABS[S.role], ['profile','Profile']];
+  if (!S.tab || (S.tab !== 'car' && !tabs.some(t => t[0] === S.tab))) S.tab = tabs[0][0];
+  const m = S.msg; S.msg = '';
+  app.innerHTML = `
+    <header class="top">
+      <div class="row between"><b>DriveShare</b><button class="link light" onclick="logout()">Log out</button></div>
+      <div class="roles">${me().roles.map(r => `<button class="${r === S.role ? 'on' : ''}" onclick="setRole('${r}')">${LABEL[r]}</button>`).join('')}</div>
+    </header>
+    <main>${m ? `<div class="flash">${m}</div>` : ''}${view()}</main>
+    <nav class="bottom">${tabs.map(([k, l]) => `<button class="${k === S.tab ? 'on' : ''}" onclick="go('${k}')">${l}</button>`).join('')}</nav>`;
+}
+
+function view(){
+  switch (S.tab){
+    case 'car': return carView();
+    case 'browse': return browseView();
+    case 'trips': return tripsView();
+    case 'cars': return carsView();
+    case 'requests': return requestsView();
+    case 'earn': return earnView();
+    case 'drive': return driveView();
+    case 'approve': return approveView();
+    case 'bookings': return bookingsView();
+    case 'settings': return settingsView();
+    case 'profile': return profileView();
+  }
+  return '';
+}
+
+function loginView(){
+  const m = S.msg; S.msg = '';
+  return `<main class="auth">
+    <h1>DriveShare</h1><p class="muted">Hire a car in Uganda, or put yours to work.</p>
+    ${m ? `<div class="flash">${m}</div>` : ''}
+    <div class="card"><h3>Log in</h3>
+      <form onsubmit="login(event)"><input name="username" placeholder="Username" required><button class="btn">Log in</button></form></div>
+    <div class="card"><h3>Create account</h3>
+      <form onsubmit="signup(event)">
+        <input name="name" placeholder="Full name" required>
+        <input name="username" placeholder="Username (3-20: a-z, 0-9, _)" required>
+        <label>City</label>
+        <select name="city"><option>Kampala</option><option>Entebbe</option><option>Jinja</option><option>Mbarara</option><option>Gulu</option><option>Mbale</option><option>Fort Portal</option><option>Masaka</option></select>
+        <button class="btn">Sign up as hirer</button>
+      </form></div>
+    <div class="card"><h3>Demo logins</h3>
+      <p class="muted">Amina is an owner and a driver, so she can switch between roles.</p>
+      ${S.users.map(u => `<button class="btn ghost" onclick="loginAs('${u.id}')">${u.name} (${u.roles.map(r => LABEL[r]).join(' + ')})</button>`).join('')}
+    </div></main>`;
+}
+
+/* ---------- Hirer ---------- */
+function browseView(){
+  const cars = S.cars.filter(c => c.status === 'live');
+  return `<h2>Find a car</h2><p class="muted">Prices per day in UGX. Tap a car to book.</p>` +
+    cars.map(c => `<div class="card" onclick="openCar('${c.id}')">
+      <div class="row between"><b>${c.make}</b><span class="tag">${c.type}</span></div>
+      <div class="muted">${c.city} · ${c.seats} seats · ${c.trans}</div>
+      <div class="row between"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'Driver available' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''}</span></div>
+    </div>`).join('');
+}
+
+function openCar(id){
+  S.carId = id; S.tab = 'car';
+  S.draft = {mode:'self', zone:'town', start:'2026-12-20', days:2, nights:0, dest:''};
+  render();
+}
+
+function draftSet(k, v){
+  if (k === 'days') v = Math.max(1, parseInt(v, 10) || 1);
+  if (k === 'nights') v = Math.max(0, parseInt(v, 10) || 0);
+  S.draft[k] = v;
+  if (k === 'mode' && v === 'self') S.draft.zone = 'town';
+  if (k === 'zone' && v === 'town') S.draft.nights = 0;
+  render();
+}
+
+function carView(){
+  const c = cById(S.carId), d = S.draft, q = quote(c, d);
+  const up = d.mode === 'driver' && d.zone === 'upcountry';
+  return `<button class="link" onclick="go('browse')">← Back to cars</button>
+    <h2>${c.make}</h2>
+    <p class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${c.city}</p>
+    <div class="card">
+      <label>How will you drive?</label>
+      <select onchange="draftSet('mode', this.value)">
+        <option value="self" ${d.mode === 'self' ? 'selected' : ''}>Self-drive</option>
+        ${c.driverOk ? `<option value="driver" ${d.mode === 'driver' ? 'selected' : ''}>DriveShare driver</option>` : ''}
+      </select>
+      ${d.mode === 'driver' ? `<label>Trip type</label>
+      <select onchange="draftSet('zone', this.value)">
+        <option value="town" ${d.zone === 'town' ? 'selected' : ''}>In town (Kampala, Entebbe)</option>
+        ${c.upOk ? `<option value="upcountry" ${up ? 'selected' : ''}>Upcountry</option>` : ''}
+      </select>` : ''}
+      <label>Start date</label>
+      <input type="date" value="${d.start}" onchange="draftSet('start', this.value)">
+      <label>Days</label>
+      <input type="number" min="1" value="${d.days}" onchange="draftSet('days', this.value)">
+      ${up ? `<label>Nights away</label>
+      <input type="number" min="0" value="${d.nights}" onchange="draftSet('nights', this.value)">
+      <label>Destination</label>
+      <input value="${d.dest}" placeholder="e.g. Jinja" onchange="draftSet('dest', this.value)">` : ''}
     </div>
-  </section>
+    <div class="card">
+      <h3>Price</h3>
+      <div class="line"><span>Car, ${d.days} day(s)</span><span>${ugx(q.rent)}</span></div>
+      ${d.mode === 'driver' ? `<div class="line"><span>DriveShare driver, ${d.days} day(s)${up ? ` + ${d.nights} night(s) allowance` : ''}</span><span>${ugx(q.drv)}</span></div>` : ''}
+      <div class="line"><span>Service fee (${Math.round(S.settings.fee * 100)}%)</span><span>${ugx(q.fee)}</span></div>
+      <div class="line total"><span>Total</span><span>${ugx(q.total)}</span></div>
+      ${q.dep ? `<p class="muted">Refundable deposit: ${ugx(q.dep)}, returned after the car is checked.</p>` : ''}
+      <button class="btn" onclick="book('${c.id}')">Request booking</button>
+      <p class="muted">The owner has 2 hours to accept. Payment happens after acceptance.</p>
+    </div>`;
+}
 
-  <section id="how" class="section" aria-labelledby="how-title">
-    <div class="wrap">
-      <header class="section-head reveal">
-        <h2 id="how-title">How it works</h2>
-        <p>One account, two ways to use it. Many people will do both.</p>
-      </header>
-      <div class="paths">
-        <article class="path reveal" style="--d:0">
-          <h3>If you want to hire</h3>
-          <ol class="steps">
-            <li><strong>Find a car</strong><span>Search by city and dates. Filter by price, car type, seats and transmission.</span></li>
-            <li><strong>Choose how you drive</strong><span>Drive yourself with a valid permit, or add a DriveShare driver for a daily fee.</span></li>
-            <li><strong>Book and pay in UGX</strong><span>See the full price first. Pay by mobile money, card, or cash on pickup.</span></li>
-          </ol>
-        </article>
-        <article class="path path-owner reveal" style="--d:1">
-          <h3>If you own a car</h3>
-          <ol class="steps">
-            <li><strong>List your car</strong><span>Add photos, your daily price, your city and the dates it is free.</span></li>
-            <li><strong>Approve the booking</strong><span>See who is hiring and whether their ID is checked. Accept or decline.</span></li>
-            <li><strong>Get paid</strong><span>Your earnings are paid out after the car is returned and confirmed.</span></li>
-          </ol>
-        </article>
-      </div>
+function book(cid){
+  const c = cById(cid), d = S.draft;
+  if (d.mode === 'self' && !me().permit){ S.msg = 'Self-drive needs a valid driving permit. Upload it in your profile first.'; return render(); }
+  if (!d.start){ S.msg = 'Pick a start date.'; return render(); }
+  if (up(d) && !d.dest.trim()){ S.msg = 'Add a destination for an upcountry trip.'; return render(); }
+  const q = quote(c, d);
+  S.bookings.push({id:'b' + (++S.seq), carId:cid, hirerId:me().id, mode:d.mode, zone:d.zone, start:d.start,
+    days:d.days, nights:d.nights, dest:d.dest, status:'requested', driverId:null, rent:q.rent, total:q.total});
+  S.msg = 'Request sent. The owner will respond within 2 hours.';
+  S.tab = 'trips'; S.carId = null; render();
+}
+function up(d){ return d.mode === 'driver' && d.zone === 'upcountry'; }
+
+function tripsView(){
+  const list = S.bookings.filter(b => b.hirerId === me().id);
+  if (!list.length) return `<h2>My trips</h2><p class="muted">No trips yet. Find a car to get started.</p>`;
+  return `<h2>My trips</h2>` + list.map(b => {
+    const c = cById(b.carId);
+    return `<div class="card">
+      <div class="row between"><b>${c.make}</b><span class="tag">${STATUS[b.status]}</span></div>
+      <div class="muted">${b.start} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</div>
+      <div>Total ${ugx(b.total)}</div>
+      ${b.driverId ? `<div class="muted">Driver: ${uById(b.driverId).name}</div>` : ''}
+      ${b.status === 'requested' ? `<button class="btn ghost" onclick="setBk('${b.id}','cancelled')">Cancel request</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+/* ---------- Owner ---------- */
+function carsView(){
+  const mine = S.cars.filter(c => c.ownerId === me().id);
+  const list = mine.map(c => `<div class="card">
+      <div class="row between"><b>${c.make}</b><span class="tag">${c.status === 'live' ? 'Live' : 'Waiting for approval'}</span></div>
+      <div class="muted">${c.city} · ${ugx(c.daily)}/day · ${c.driverOk ? 'Driver allowed' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''}</div>
+    </div>`).join('') || `<p class="muted">No cars yet.</p>`;
+  return `<h2>My cars</h2>${list}
+    <div class="card"><h3>List a car</h3>
+      <form onsubmit="addCar(event)">
+        <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
+        <label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Van</option><option>4x4</option><option>Pickup</option></select>
+        <label>Gearbox</label><select name="trans"><option>Automatic</option><option>Manual</option></select>
+        <label>Seats</label><input name="seats" type="number" min="2" value="5">
+        <label>City</label><select name="city"><option>Kampala</option><option>Entebbe</option><option>Jinja</option><option>Mbarara</option><option>Gulu</option><option>Mbale</option><option>Fort Portal</option><option>Masaka</option></select>
+        <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
+        <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
+        <label class="check"><input type="checkbox" name="upOk"> Allowed upcountry</label>
+        <button class="btn">Submit for approval</button>
+      </form></div>`;
+}
+
+function addCar(e){
+  e.preventDefault();
+  const f = e.target;
+  S.cars.push({id:'c' + (++S.seq), ownerId:me().id, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
+    seats:+f.seats.value, city:f.city.value, daily:+f.daily.value, driverOk:f.driverOk.checked, upOk:f.upOk.checked, status:'pending'});
+  S.msg = 'Car sent for approval. An admin will check its documents.';
+  render(); return false;
+}
+
+function requestsView(){
+  const mine = S.bookings.filter(b => cById(b.carId).ownerId === me().id);
+  if (!mine.length) return `<h2>Requests</h2><p class="muted">No booking requests yet.</p>`;
+  return `<h2>Requests</h2>` + mine.map(b => {
+    const c = cById(b.carId), h = uById(b.hirerId);
+    return `<div class="card">
+      <div class="row between"><b>${c.make}</b><span class="tag">${STATUS[b.status]}</span></div>
+      <div class="muted">${h.name} (@${h.username}) · ${b.start} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</div>
+      <div>Total ${ugx(b.total)}</div>
+      ${b.status === 'requested' ? `<div class="row"><button class="btn" onclick="setBk('${b.id}','accepted')">Accept</button><button class="btn ghost" onclick="setBk('${b.id}','declined')">Decline</button></div>` : ''}
+      ${b.status === 'accepted' && b.mode === 'self' ? `<button class="btn ghost" onclick="setBk('${b.id}','completed')">Mark car returned</button>` : ''}
+      ${b.status === 'accepted' && b.mode === 'driver' ? `<p class="muted">Accepted. DriveShare will assign a driver.</p>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function earnView(){
+  const rows = S.bookings.filter(b => ['accepted','driver_assigned','active','completed'].includes(b.status) && cById(b.carId).ownerId === me().id);
+  const total = rows.reduce((s, b) => s + b.rent, 0);
+  return `<h2>Earnings</h2>
+    <div class="card"><div class="muted">Car rental earned (demo)</div><h1>${ugx(total)}</h1>
+      <p class="muted">Payouts are weekly once live. Driver fees go to DriveShare's driver service, not to owners.</p></div>` +
+    rows.map(b => `<div class="line"><span>${cById(b.carId).make} · ${b.start}</span><span>${ugx(b.rent)}</span></div>`).join('');
+}
+
+/* ---------- Driver ---------- */
+function driveView(){
+  const u = me();
+  if (u.driverStatus !== 'approved')
+    return `<h2>Driver</h2><div class="card"><p>Your driver application is <b>${u.driverStatus || 'not started'}</b>. Once an admin approves it, your trips appear here.</p></div>`;
+  const list = S.bookings.filter(b => b.driverId === u.id);
+  return `<h2>My trips</h2><p class="muted">DriveShare assigns your trips. Check WhatsApp too.</p>` +
+    (list.length ? list.map(b => {
+      const c = cById(b.carId), h = uById(b.hirerId);
+      return `<div class="card">
+        <div class="row between"><b>${c.make}</b><span class="tag">${STATUS[b.status]}</span></div>
+        <div class="muted">Hirer: ${h.name} · ${b.start} · ${b.days} day(s) · ${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest + ' (' + b.nights + ' night(s))' : 'In town'}</div>
+        ${b.status === 'driver_assigned' ? `<button class="btn" onclick="setBk('${b.id}','active')">Start trip (pickup checked)</button>` : ''}
+        ${b.status === 'active' ? `<button class="btn" onclick="setBk('${b.id}','completed')">End trip (car returned)</button>` : ''}
+      </div>`;
+    }).join('') : `<p class="muted">No trips assigned yet.</p>`);
+}
+
+/* ---------- Booking actions ---------- */
+function setBk(id, status){
+  S.bookings.find(x => x.id === id).status = status;
+  S.msg = 'Updated: ' + STATUS[status];
+  render();
+}
+
+/* ---------- Admin ---------- */
+function approveView(){
+  const cars = S.cars.filter(c => c.status === 'pending');
+  const drivers = S.users.filter(u => u.driverStatus === 'pending');
+  const toAssign = S.bookings.filter(b => b.mode === 'driver' && b.status === 'accepted');
+  const approved = S.users.filter(u => u.driverStatus === 'approved');
+  return `<h2>Approvals</h2>
+    <h3>Cars waiting</h3>
+    ${cars.map(c => `<div class="card"><div class="row between"><b>${c.make}</b><span class="muted">${ugx(c.daily)}/day</span></div>
+      <div class="muted">Owner: ${uById(c.ownerId).name} · ${c.city}</div>
+      <button class="btn" onclick="approveCar('${c.id}')">Approve car</button></div>`).join('') || '<p class="muted">None.</p>'}
+    <h3>Drivers waiting</h3>
+    ${drivers.map(u => `<div class="card"><b>${u.name}</b> <span class="muted">@${u.username} · ${u.city}</span>
+      <br><button class="btn" onclick="approveDriver('${u.id}')">Approve driver</button></div>`).join('') || '<p class="muted">None.</p>'}
+    <h3>Assign drivers</h3>
+    ${toAssign.map(b => `<div class="card"><div class="muted">${cById(b.carId).make} · ${b.start} · ${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest : 'In town'}</div>
+      <div class="row"><select id="as-${b.id}" style="width:auto;flex:1">${approved.map(u => `<option value="${u.id}">${u.name}</option>`).join('')}</select>
+      <button class="btn" onclick="assignDriver('${b.id}')">Assign</button></div></div>`).join('') || '<p class="muted">No trips waiting for a driver.</p>'}`;
+}
+function approveCar(id){ cById(id).status = 'live'; S.msg = 'Car approved and now live.'; render(); }
+function approveDriver(id){ uById(id).driverStatus = 'approved'; S.msg = 'Driver approved.'; render(); }
+function assignDriver(bid){
+  const b = S.bookings.find(x => x.id === bid);
+  b.driverId = document.getElementById('as-' + bid).value;
+  b.status = 'driver_assigned';
+  S.msg = 'Driver assigned.'; render();
+}
+
+function bookingsView(){
+  return `<h2>All bookings</h2>` + S.bookings.map(b => {
+    const c = cById(b.carId);
+    return `<div class="card"><div class="row between"><b>${c.make}</b><span class="tag">${STATUS[b.status]}</span></div>
+      <div class="muted">${uById(b.hirerId).name} · ${b.start} · ${modeText(b)} · ${ugx(b.total)}</div></div>`;
+  }).join('');
+}
+
+function settingsView(){
+  const s = S.settings;
+  return `<h2>Platform settings</h2><div class="card"><form onsubmit="saveSettings(event)">
+    <label>Service fee (%)</label><input name="fee" type="number" value="${Math.round(s.fee * 100)}">
+    <label>Town driver, per day (UGX)</label><input name="townDriver" type="number" value="${s.townDriver}">
+    <label>Upcountry driver, per day (UGX)</label><input name="upDriver" type="number" value="${s.upDriver}">
+    <label>Overnight allowance, per night (UGX)</label><input name="overnight" type="number" value="${s.overnight}">
+    <label>Self-drive deposit (UGX)</label><input name="deposit" type="number" value="${s.deposit}">
+    <button class="btn">Save settings</button>
+  </form></div>`;
+}
+function saveSettings(e){
+  e.preventDefault();
+  const f = e.target;
+  S.settings = {fee:(+f.fee.value) / 100, townDriver:+f.townDriver.value, upDriver:+f.upDriver.value, overnight:+f.overnight.value, deposit:+f.deposit.value};
+  S.msg = 'Settings saved. New bookings use these rates.'; render(); return false;
+}
+
+/* ---------- Profile ---------- */
+function profileView(){
+  const u = me();
+  return `<h2>${u.name}</h2><p class="muted">@${u.username} · ${u.city || ''}</p>
+    <div class="card"><b>Verification (demo)</b>
+      <div class="line"><span>ID</span><span>Verified</span></div>
+      <div class="line"><span>Driving permit</span><span>${u.permit ? 'Uploaded' : 'Missing'}</span></div>
+      ${u.permit ? '' : `<button class="btn ghost" onclick="uploadPermit()">Upload permit</button>`}
     </div>
-  </section>
-
-  <section id="trust" class="section section-dark" aria-labelledby="trust-title">
-    <div class="wrap">
-      <header class="section-head reveal">
-        <h2 id="trust-title">Trust is built in, not added later</h2>
-        <p>Handing over a car, or getting into one, takes trust. These are the checks we are building for launch.</p>
-      </header>
-      <div class="trust-grid">
-        <article class="trust-card reveal" style="--d:0">
-          <h3>ID checks</h3>
-          <p>Hirers and owners confirm their ID before they can book or list a car. Self-drive hirers also show a valid driving permit.</p>
-        </article>
-        <article class="trust-card reveal" style="--d:1">
-          <h3>Drivers approved by us</h3>
-          <p>DriveShare drivers go through permit, ID and reference checks before they take a booking.</p>
-        </article>
-        <article class="trust-card reveal" style="--d:2">
-          <h3>Photos at pickup and return</h3>
-          <p>Both sides record the car's condition, so damage and fuel questions have a clear record.</p>
-        </article>
-        <article class="trust-card reveal" style="--d:3">
-          <h3>Deposit on self-drive</h3>
-          <p>Self-drive bookings include a refundable deposit, shown in the price before you confirm.</p>
-        </article>
-      </div>
+    <div class="card"><b>Roles</b><p class="muted">One account, several roles.</p>
+      ${!hasRole('owner') ? `<button class="btn" onclick="addRole('owner')">Become an owner</button>` : ''}
+      ${!hasRole('driver') ? `<button class="btn" onclick="addRole('driver')">Apply to be a driver</button>` : ''}
+      ${hasRole('driver') ? `<p class="muted">Driver status: ${u.driverStatus}</p>` : ''}
     </div>
-  </section>
+    <button class="btn ghost" onclick="logout()">Log out</button>`;
+}
 
-  <section id="price" class="section" aria-labelledby="price-title">
-    <div class="wrap price-grid">
-      <header class="section-head reveal">
-        <h2 id="price-title">No surprises in the price</h2>
-        <p>Every booking shows the daily rate, the driver fee if you choose one, our service fee and the deposit before you confirm. Owners see exactly what they earn.</p>
-      </header>
-      <div class="receipt reveal" style="--d:1">
-        <p class="receipt-title">Example booking</p>
-        <p class="receipt-tag">Illustration only. Real prices are set by owners.</p>
-        <dl>
-          <div class="line"><dt>Car, 2 days</dt><dd>UGX 300,000</dd></div>
-          <div class="line"><dt>DriveShare driver, 2 days</dt><dd>UGX 140,000</dd></div>
-          <div class="line"><dt>Service fee</dt><dd>Shown at booking</dd></div>
-          <div class="line"><dt>Refundable deposit</dt><dd>Self-drive only</dd></div>
-          <div class="line total"><dt>Total</dt><dd>Shown before you pay</dd></div>
-        </dl>
-      </div>
-    </div>
-  </section>
-
-  <section id="join" class="section section-accent" aria-labelledby="join-title">
-    <div class="wrap join-grid">
-      <header class="section-head reveal">
-        <h2 id="join-title">Join the waitlist</h2>
-        <p>We are launching soon. Tell us which side you are on and we will contact you on WhatsApp. We will not take any payment at this stage.</p>
-      </header>
-
-      <div class="form-card reveal" style="--d:1">
-        <div id="formView">
-          <div class="switch" role="group" aria-label="I am a">
-            <button type="button" id="btnOwner" aria-pressed="true">I own a car</button>
-            <button type="button" id="btnHirer" aria-pressed="false">I want to hire</button>
-          </div>
-
-          <form id="waitlist" novalidate>
-            <p class="form-error" id="err" role="alert" hidden></p>
-
-            <div class="field">
-              <label for="name">Your name</label>
-              <input id="name" name="name" autocomplete="name" required>
-            </div>
-            <div class="field">
-              <label for="phone">WhatsApp number</label>
-              <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0772 123 456" required>
-            </div>
-            <div class="field">
-              <label for="city">City</label>
-              <select id="city" name="city" required>
-                <option value="">Choose your city</option>
-                <option>Kampala</option>
-                <option>Entebbe</option>
-                <option>Jinja</option>
-                <option>Mbarara</option>
-                <option>Gulu</option>
-                <option>Mbale</option>
-                <option>Fort Portal</option>
-                <option>Masaka</option>
-                <option>Other</option>
-              </select>
-            </div>
-
-            <div id="ownerFields">
-              <div class="row">
-                <div class="field">
-                  <label for="make">Car make and model</label>
-                  <input id="make" name="make" placeholder="e.g. Toyota Premio">
-                </div>
-                <div class="field">
-                  <label for="ctype">Car type</label>
-                  <select id="ctype" name="ctype">
-                    <option value="">Choose</option>
-                    <option>Saloon</option>
-                    <option>SUV</option>
-                    <option>Van or minibus</option>
-                    <option>4x4 or safari</option>
-                    <option>Pickup</option>
-                    <option>Other</option>
-                  </select>
-                </div>
-              </div>
-              <div class="field">
-                <label for="driverOk">Can a DriveShare driver drive your car?</label>
-                <select id="driverOk" name="driverOk">
-                  <option>Yes, self-drive or with a driver</option>
-                  <option>Self-drive only</option>
-                  <option>Not sure yet</option>
-                </select>
-              </div>
-            </div>
-
-            <div id="hirerFields" hidden>
-              <div class="row">
-                <div class="field">
-                  <label for="mode">How will you drive?</label>
-                  <select id="mode" name="mode">
-                    <option>Self-drive</option>
-                    <option>With a DriveShare driver</option>
-                    <option>Not sure yet</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="when">When do you need a car?</label>
-                  <select id="when" name="when">
-                    <option>As soon as you launch</option>
-                    <option>Within a month</option>
-                    <option>Just looking for now</option>
-                  </select>
-                </div>
-              </div>
-              <div class="field">
-                <label for="need">What kind of car?</label>
-                <select id="need" name="need">
-                  <option>Any</option>
-                  <option>Saloon</option>
-                  <option>SUV</option>
-                  <option>Van or minibus</option>
-                  <option>4x4 or safari</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="consent">
-              <label class="check">
-                <input type="checkbox" id="ageOk" name="ageOk" required>
-                <span>I am 18 or older.</span>
-              </label>
-              <label class="check">
-                <input type="checkbox" id="consent" name="consent" required>
-                <span>I agree that The DriveShare may contact me on WhatsApp about the launch, and I have read the <a href="privacy.html">privacy notice</a>.</span>
-              </label>
-            </div>
-
-            <button class="btn btn-primary btn-block" type="submit" id="submitBtn">Send my details on WhatsApp</button>
-            <p class="fineprint">We use your details only to contact you about The DriveShare. We do not sell them. You can ask us to delete them at any time (see the privacy notice).</p>
-          </form>
-        </div>
-
-        <div id="doneView" hidden>
-          <h3>You are on the list</h3>
-          <p id="doneMsg">Thank you. We will reach out on WhatsApp as we get closer to launch.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="faq" class="section" aria-labelledby="faq-title">
-    <div class="wrap faq-wrap">
-      <header class="section-head reveal">
-        <h2 id="faq-title">Questions people ask</h2>
-      </header>
-      <div class="faq">
-        <details class="reveal">
-          <summary>Can I both own a car and hire cars?</summary>
-          <p>Yes. One account does both, and you can switch between owner and hirer from your profile.</p>
-        </details>
-        <details class="reveal">
-          <summary>Do I need an ID?</summary>
-          <p>Yes. We ask for a valid ID before you can book or list a car. If you want to drive yourself, you also need a valid driving permit. If you hire with a driver, an ID is enough.</p>
-        </details>
-        <details class="reveal">
-          <summary>Who are the drivers?</summary>
-          <p>DriveShare supplies the drivers and checks them before they take bookings. The driver fee is a separate daily amount, shown before you confirm.</p>
-        </details>
-        <details class="reveal">
-          <summary>How do I pay?</summary>
-          <p>We plan to support MTN Mobile Money, Airtel Money, cards and cash on pickup. All prices are in UGX.</p>
-        </details>
-        <details class="reveal">
-          <summary>When do you launch?</summary>
-          <p>We are starting in Kampala and Entebbe. Join the waitlist and we will message you on WhatsApp before bookings open. We do not have a fixed date yet.</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-</main>
-
-<footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div>
-      <p class="footer-brand">The DriveShare</p>
-      <p>Car hire for Uganda. Launching soon.</p>
-    </div>
-    <nav aria-label="Footer">
-      <a href="privacy.html">Privacy notice</a>
-      <a href="terms.html">Terms and refunds</a>
-      <a href="#" id="footWa">WhatsApp us</a>
-    </nav>
-    <p class="footer-small">
-      [Business name and registration number to add]<br>
-      [Business address to add]<br>
-      [Contact email to add]
-    </p>
-  </div>
-</footer>
-
-<script src="script.js"></script>
+render();
+</script>
 </body>
 </html>
