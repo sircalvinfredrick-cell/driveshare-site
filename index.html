@@ -323,6 +323,14 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .demo .row{margin-top:12px}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+.cimg{overflow:hidden}
+.cimg img{width:100%;height:100%;object-fit:cover}
+.gal{margin:14px 0}
+.gal-main{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;background:var(--soft)}
+.gal-th{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+.gal-th button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;width:68px;height:52px;flex:0 0 auto;cursor:pointer;background:var(--soft);opacity:.7}
+.gal-th button.on{border-color:var(--green);opacity:1}
+.gal-th img{width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -331,7 +339,12 @@ html[data-theme="dark"] .notice{color:#f0c988}
 <div id="portal"></div>
 <script>
 /* ============ CONFIG ============ */
-const TODAY = '2026-12-11';
+const DEMO = false;          // true adds sample data and sample logins. Keep false for real users.
+const PAYMENTS_LIVE = false; // set true only after a payment provider and server confirmation exist
+const _pad = n => String(n).padStart(2, '0');
+const _now = new Date();
+const TODAY = _now.getFullYear() + '-' + _pad(_now.getMonth() + 1) + '-' + _pad(_now.getDate());
+const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const WA = '256704111333';
 const DEPOSIT = 200000;
 const ERR_RE = /^(No account|Usernames need|That |Enter |Add |Self-drive needs|The return|No approved|Fill |Please |Invalid )/;
@@ -409,7 +422,7 @@ const carIcon = type => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke=
 const S = {
   me:null, role:null, tab:'home', page:'home', authMode:'login', carId:null, draft:null, msg:'', seq:100,
   anim:true, pop:false, collapsed:false,
-  filter:{city:'', type:''}, log:[], support:[],
+  filter:{city:'', type:'', from:'', to:''}, log:[], support:[],
   bellOpen:false, acctOpen:false,
   receiptId:null, policy:null, payMethod:'mtn',
   notifications:[
@@ -439,6 +452,7 @@ const S = {
     {id:'b3', ref:'DS-2026-00183', carId:'c5', hirerId:'u2', mode:'driver', zone:'town', start:'2026-12-12', end:'2026-12-12', dest:'', pickup:'Entebbe Airport', status:'driver_assigned', driverId:'u3', paid:null}
   ]
 };
+if (!DEMO){ S.users = []; S.cars = []; S.bookings = []; S.notifications = []; }
 try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
 S.theme = document.documentElement.getAttribute('data-theme') || 'light';
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -449,7 +463,7 @@ const cById = id => S.cars.find(c => c.id === id);
 const me = () => uById(S.me);
 const hasRole = r => !!me() && me().roles.includes(r);
 const firstName = () => me().name.split(' ')[0];
-const initials = n => n.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+const initials = n => esc(n.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase());
 const permitValid = u => !!u.permit && u.permit.ok && u.permit.expiry >= TODAY;
 const isUp = d => d.mode === 'driver' && d.zone === 'upcountry';
 const pickupText = d => d.pickup === 'Other' ? (d.pickupOther || 'To be confirmed') : d.pickup;
@@ -457,6 +471,11 @@ const d2n = s => { const p = s.split('-').map(Number); return Date.UTC(p[0], p[1
 const calDays = (a, b) => Math.max(1, Math.round((d2n(b) - d2n(a)) / 86400000) + 1);
 const fmtDate = s => new Date(d2n(s)).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
 const normalisePhone = raw => { let d = raw.replace(/[^\d+]/g, ''); if (d[0] === '+') d = d.slice(1); if (d[0] === '0') d = '256' + d.slice(1); return d; };
+const addDays = (s, n) => new Date(d2n(s) + n * 86400000).toISOString().slice(0, 10);
+const pickupMs = s => d2n(s) - 3 * 3600000; // midnight in Uganda (UTC+3)
+const HOLD = ['admin_review','accepted','confirmed','driver_assigned','active'];
+const carFree = (carId, start, end, skipId) => !S.bookings.some(b => b.carId === carId && b.id !== skipId && HOLD.includes(b.status) && b.start <= end && b.end >= start);
+const canFreeCancel = b => pickupMs(b.start) - Date.now() >= 48 * 3600000;
 const nextRef = () => 'DS-' + new Date().getFullYear() + '-' + String(184 + (S.seq - 100)).padStart(5, '0');
 
 function quote(c, d){
@@ -500,7 +519,7 @@ function log(text){
   S.log.unshift({t: new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), m:text});
   if (S.log.length > 30) S.log.pop();
 }
-S.log.push({t:'09:10', m:'Brian Okello requested a self-drive trip'}, {t:'08:45', m:'Joseph Mugisha approved as a driver'});
+if (DEMO) S.log.push({t:'09:10', m:'Brian Okello requested a self-drive trip'}, {t:'08:45', m:'Joseph Mugisha approved as a driver'});
 
 function bars(vals, labels){
   const max = Math.max(1, ...vals);
@@ -551,17 +570,49 @@ function stepperFor(b){
   }).join('')}</div>`;
 }
 
+const carPic = c => c.photos && c.photos.length ? `<img src="${esc(c.photos[0])}" alt="${esc(c.make)}" loading="lazy">` : carIcon(c.type);
+function gallery(c){
+  if (!c.photos || !c.photos.length) return '';
+  const i = (S.photoIdx || 0) % c.photos.length;
+  return `<div class="gal"><img class="gal-main" src="${esc(c.photos[i])}" alt="${esc(c.make)} photo ${i + 1}">
+    ${c.photos.length > 1 ? `<div class="gal-th">${c.photos.map((p, k) => `<button type="button" class="${k === i ? 'on' : ''}" onclick="S.photoIdx=${k};render()" aria-label="Show photo ${k + 1}"><img src="${esc(p)}" alt=""></button>`).join('')}</div>` : ''}</div>`;
+}
+const MAX_PHOTOS = 4;
+function readPhoto(file){
+  return new Promise((res, rej) => {
+    if (!/^image\//.test(file.type) || file.size > 15e6) return rej(new Error('bad file'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', .72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+const readPhotos = (files, room) => Promise.all(Array.from(files || []).slice(0, room == null ? MAX_PHOTOS : room).map(readPhoto));
+async function addPhotos(id, input){
+  const c = cById(id); if (!c || c.ownerId !== me().id) return;
+  try {
+    const room = MAX_PHOTOS - (c.photos || []).length;
+    if (room <= 0){ S.msg = 'That car already has ' + MAX_PHOTOS + ' photos, the maximum.'; return render(); }
+    c.photos = (c.photos || []).concat(await readPhotos(input.files, room));
+    S.msg = 'Photos added.'; render();
+  } catch(e){ S.msg = 'Please choose JPG or PNG images under 15 MB.'; render(); }
+}
 function carMini(c, st){
-  return `<button class="card click" onclick="openCar('${c.id}')" aria-label="${c.make}, ${ugx(c.daily)} per day in ${c.city}" style="${st||'margin:0'}">
-    <div class="cimg">${carIcon(c.type)}</div>
-    <div class="row between"><b>${c.make}</b>${c.insured ? '' : '<span class="tag warn">Not insured</span>'}</div>
-    <div class="row between" style="margin-top:4px"><span class="muted">${c.city} · ${c.type} · ${c.seats} seats</span>${stars(c.rating)}</div>
+  return `<button class="card click" onclick="openCar('${c.id}')" aria-label="${esc(c.make)}, ${ugx(c.daily)} per day in ${esc(c.city)}" style="${st||'margin:0'}">
+    <div class="cimg">${carPic(c)}</div>
+    <div class="row between"><b>${esc(c.make)}</b>${c.insured ? '' : '<span class="tag warn">Not insured</span>'}</div>
+    <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${c.type} · ${c.seats} seats</span>${stars(c.rating)}</div>
     <div class="row between" style="margin-top:14px"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'With driver' : 'Self-drive'}</span></div>
   </button>`;
 }
 function tripRow(b){
   const c = cById(b.carId);
-  return `<div class="line"><div><b>${c.make}</b><div class="muted">${fmtDate(b.start)} · ${modeText(b)}</div></div>
+  return `<div class="line"><div><b>${esc(c.make)}</b><div class="muted">${fmtDate(b.start)} · ${modeText(b)}</div></div>
     <div style="text-align:right">${tag(b.status)}<div class="muted" style="margin-top:4px">${ugx(b.total)}</div></div></div>`;
 }
 
@@ -572,7 +623,8 @@ function toast(m, err){
   const t = document.createElement('div');
   t.className = 'toast' + (err ? ' err' : '');
   t.setAttribute('role', 'status');
-  t.innerHTML = `<span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${err ? '<path d="M12 7v6"/><path d="M12 17h.01"/>' : '<path class="ck" d="M5 12l4.5 4.5L19 7"/>'}</svg></span><span>${m}</span>`;
+  t.innerHTML = `<span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${err ? '<path d="M12 7v6"/><path d="M12 17h.01"/>' : '<path class="ck" d="M5 12l4.5 4.5L19 7"/>'}</svg></span><span class="tm"></span>`;
+  t.querySelector('.tm').textContent = m;
   box.appendChild(t);
   t.onclick = () => t.remove();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, 3800);
@@ -609,32 +661,49 @@ document.addEventListener('pointerdown', e => {
 });
 
 /* ============ ACCOUNTS ============ */
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function hashPw(pw, salt){
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:150000, hash:'SHA-256'}, key, 256));
+}
+async function setPassword(u, pw){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  u.pwSalt = b64(salt); u.pwHash = await hashPw(pw, salt); delete u.password;
+}
+async function checkPassword(u, pw){
+  if (!u.pwHash || !u.pwSalt) return false;
+  return (await hashPw(pw, unb64(u.pwSalt))) === u.pwHash;
+}
 function loginAs(id){ S.me = id; S.role = null; S.tab = 'home'; S.page = 'home'; S.anim = true; S.pop = true; try{localStorage.setItem('ds_session',id);}catch(e){} closeMenus(); render(); }
-function login(e){
+async function login(e){
   e.preventDefault();
   const un = e.target.username.value.trim().toLowerCase();
   const pw = e.target.password.value;
-  const u = S.users.find(x => x.username === un && (x.password === pw || (!x.password && pw === '123456')));
-  if (!u){ toast('Invalid username or password. Try a sample account.', true); return false; }
+  const u = S.users.find(x => x.username === un);
+  if (!u || !(await checkPassword(u, pw))){ toast('Invalid username or password.', true); return false; }
   loginAs(u.id); return false;
 }
 function signupNext(f){
   const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
   if (!f.name.value.trim() || !un || !f.phone.value.trim() || !f.password.value){ toast('Please fill in your name, username, password and phone number.', true); return; }
   if (!/^[a-z0-9_]{3,20}$/.test(un)){ toast('Usernames need 3 to 20 letters, numbers or underscores.', true); return; }
+  if (f.password.value.length < 8){ toast('Please use a password of at least 8 characters.', true); return; }
   if (S.users.some(x => x.username === un)){ toast('That username is taken. Choose another.', true); return; }
   if (!/^256\d{9}$/.test(phone)){ toast('Enter a valid Ugandan number, for example 0772 123 456.', true); return; }
   f.dataset.step = '2';
 }
 function signupBack(f){ f.dataset.step = '1'; }
-function signup(e){
+async function signup(e){
   e.preventDefault();
   const f = e.target;
   if (f.dataset.step === '1'){ signupNext(f); return false; }
   const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
   const hasId = f.hasId.value === 'yes';
-  const u = {id:'u' + (++S.seq), username:un, password:f.password.value, name:f.name.value.trim(), phone, roles:['hirer'], city:f.city.value,
-    idVerified:hasId, idType: hasId ? f.idType.value : '', permit:{ok:false, expiry:''}, rating:{score:0, count:0}, joined:'2026'};
+  const u = {id:'u' + (++S.seq), username:un, name:f.name.value.trim(), phone, roles:['hirer'], city:f.city.value,
+    idVerified:hasId, idType: hasId ? f.idType.value : '', permit:{ok:false, expiry:''}, rating:{score:0, count:0}, joined:String(_now.getFullYear())};
+  await setPassword(u, f.password.value);
+  if (!DEMO && !S.users.some(x => x.roles.includes('admin'))) u.roles = ['admin', 'hirer']; // first account on a fresh install
   S.users.push(u);
   log(u.name + ' joined DriveShare');
   S.msg = hasId ? 'Welcome, ' + u.name + '.' : 'Welcome, ' + u.name + '. Add a valid ID in Account before you book.';
@@ -717,9 +786,9 @@ function renderReceipt(){
   const c = cById(b.carId), h = uById(b.hirerId);
   return `<div class="modal-overlay" onclick="if(event.target===this)closeReceipt()"><div class="modal" role="dialog" aria-modal="true" aria-label="Receipt">
     <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><i>D</i>DriveShare</div></div>
-    <div class="receipt-head"><div><div class="muted" style="font-size:12px">Receipt</div><div class="receipt-ref">${b.ref || ('DS-2026-' + b.id.replace('b','').padStart(5,'0'))}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Issued</div><div style="font-weight:600">${fmtDate(TODAY)}</div></div></div>
-    <div class="line"><span>Hirer</span><b>${h.name}</b></div>
-    <div class="line"><span>Car</span><b>${c.make}</b></div>
+    <div class="receipt-head"><div><div class="muted" style="font-size:12px">Receipt</div><div class="receipt-ref">${esc(b.ref || ('DS-' + _now.getFullYear() + '-' + b.id.replace('b','').padStart(5,'0')))}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Issued</div><div style="font-weight:600">${fmtDate(TODAY)}</div></div></div>
+    <div class="line"><span>Hirer</span><b>${esc(h.name)}</b></div>
+    <div class="line"><span>Car</span><b>${esc(c.make)}</b></div>
     <div class="line"><span>Dates</span><b>${fmtDate(b.start)} → ${fmtDate(b.end)}</b></div>
     <div class="line"><span>Mode</span><b>${modeText(b)}</b></div>
     <div class="line"><span>Car (${b.days} day${b.days>1?'s':''})</span><span>${ugx(b.rent)}</span></div>
@@ -800,7 +869,7 @@ function fillTopMenus(){
       </div>
       ${S.notifications.length ? S.notifications.map(n => `<button class="acct-item" onclick="goNotif('${n.id}')">
         <span style="width:8px;height:8px;border-radius:50%;background:${n.unread ? 'var(--green)' : 'var(--line)'};flex:0 0 auto"></span>
-        <div style="flex:1;text-align:left"><div style="font-size:13px">${n.text}</div><div class="muted" style="font-size:11.5px">${n.time}</div></div>
+        <div style="flex:1;text-align:left"><div style="font-size:13px">${esc(n.text)}</div><div class="muted" style="font-size:11.5px">${n.time}</div></div>
       </button>`).join('') : emptyState('All caught up', 'New notifications will appear here.')}
     </div>` : '');
   const acct = document.getElementById('acct');
@@ -808,8 +877,8 @@ function fillTopMenus(){
   acct.innerHTML = `<button class="av" onclick="toggleAcct()" aria-label="Account menu" aria-expanded="${S.acctOpen}">${initials(me().name)}</button>` +
     (S.acctOpen ? `<div class="acct-menu" role="menu">
       <div style="padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:4px">
-        <div style="font-weight:600;font-size:13.5px">${me().name}</div>
-        <div class="muted" style="font-size:12px">@${me().username}</div>
+        <div style="font-weight:600;font-size:13.5px">${esc(me().name)}</div>
+        <div class="muted" style="font-size:12px">@${esc(me().username)}</div>
       </div>
       <button class="acct-item" onclick="closeMenus();navTo('profile')">${icon('user')} Account</button>
       <button class="acct-item" onclick="toggleTheme()">${icon(isDark() ? 'sun' : 'moon')} ${isDark() ? 'Light' : 'Dark'} mode</button>
@@ -1024,9 +1093,9 @@ function authView(){
             </div>
           </form>
         </div>
-        <details class="demo"><summary>Try a sample account</summary>
-          <div class="row">${S.users.map(u => `<button type="button" class="btn ghost sm" onclick="loginAs('${u.id}')">${u.name}</button>`).join('')}</div>
-        </details>
+        ${DEMO ? `<details class="demo"><summary>Try a sample account</summary>
+          <div class="row">${S.users.map(u => `<button type="button" class="btn ghost sm" onclick="loginAs('${u.id}')">${esc(u.name)}</button>`).join('')}</div>
+        </details>` : ''}
       </div>
       <button class="link light" onclick="home()">Back to site</button>
     </div></div>`;
@@ -1122,16 +1191,16 @@ function adminHome(){
       ['Live bookings', S.bookings.filter(b => OPEN.includes(b.status)).length, 'Across the platform', 'cal']])
     + `<div class="split"><div>
         ${chartCard('Bookings by stage', stages.map(s => S.bookings.filter(b => b.status === s).length), ['Asked','Review','Pay','Paid','Driver','Active','Done'], 'All time')}
-        <div class="card"><h3>Recent activity</h3>${S.log.slice(0, 6).map(e => `<div class="line"><span>${e.m}</span><span class="muted">${e.t}</span></div>`).join('') || '<p class="empty">Nothing yet.</p>'}</div>
+        <div class="card"><h3>Recent activity</h3>${S.log.slice(0, 6).map(e => `<div class="line"><span>${esc(e.m)}</span><span class="muted">${e.t}</span></div>`).join('') || '<p class="empty">Nothing yet.</p>'}</div>
       </div><div>${approvalsBlock()}${assignBlock()}</div></div>`;
 }
 
 /* ============ SHARED BLOCKS ============ */
 function reqCard(b){
   const c = cById(b.carId), h = uById(b.hirerId);
-  return `<div class="item"><div><div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
-    <div class="muted">${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</div>
-    <div class="muted">Pickup ${b.pickup} · You earn ${ugx(ownerNet(b))} · Paid ${ugx(b.paid || 0)}</div></div>
+  return `<div class="item"><div><div class="row between"><b>${esc(c.make)}</b>${tag(b.status)}</div>
+    <div class="muted">${esc(h.name)} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + esc(b.dest) : ''}</div>
+    <div class="muted">Pickup ${esc(b.pickup)} · You earn ${ugx(ownerNet(b))} · Paid ${ugx(b.paid || 0)}</div></div>
     ${b.status === 'requested' ? `<div class="row"><button class="btn sm" onclick="acceptBk('${b.id}')">Accept</button><button class="btn ghost sm" onclick="setBk('${b.id}','declined')">Decline</button></div>` : ''}
     ${b.status === 'admin_review' ? `<p class="muted">Long upcountry trip. We will call the hirer and approve it.</p>` : ''}
     ${b.status === 'accepted' ? `<p class="muted">Awaiting payment from the hirer.</p>` : ''}
@@ -1141,9 +1210,9 @@ function reqCard(b){
 }
 function tripDriverCard(b){
   const c = cById(b.carId), h = uById(b.hirerId);
-  return `<div class="item"><div><div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
-    <div class="muted">Hirer: ${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · Pickup ${b.pickup}</div>
-    <div class="muted">${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest + ' · ' + b.nights + ' night(s)' : 'In town'} · You earn ${ugx(driverPay(b))}</div></div>
+  return `<div class="item"><div><div class="row between"><b>${esc(c.make)}</b>${tag(b.status)}</div>
+    <div class="muted">Hirer: ${esc(h.name)} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · Pickup ${esc(b.pickup)}</div>
+    <div class="muted">${b.zone === 'upcountry' ? 'Upcountry to ' + esc(b.dest) + ' · ' + b.nights + ' night(s)' : 'In town'} · You earn ${ugx(driverPay(b))}</div></div>
     ${b.status === 'driver_assigned' ? `<div><button class="btn sm" onclick="setBk('${b.id}','active')">Start trip</button></div>` : ''}
     ${b.status === 'active' ? `<div><button class="btn sm dark" onclick="setBk('${b.id}','completed')">End trip</button></div>` : ''}
   </div>`;
@@ -1154,17 +1223,17 @@ function pendingDriverCard(u){
 }
 function approvalsBlock(){
   const items = [];
-  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + c.make, `${ugx(c.daily)}/day · ${uById(c.ownerId).name} · ${c.insured ? 'Insured' : 'Not insured'}`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button>`)));
-  S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + u.name, `@${u.username} · ${u.city}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
-  S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + u.name, `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
+  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button>`)));
+  S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + esc(u.name), `@${esc(u.username)} · ${esc(u.city)}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
+  S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + esc(u.name), `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
     `<button class="btn sm" onclick="approveAsk('${u.id}')">Approve ask</button>
      <input id="ct-${u.id}" type="number" placeholder="Town" style="width:100px;margin:0"><input id="cu-${u.id}" type="number" placeholder="Upcountry" style="width:110px;margin:0">
      <button class="btn ghost sm" onclick="counterAsk('${u.id}')">Suggest</button>`)));
   S.bookings.filter(b => b.status === 'admin_review').forEach(b => { const h = uById(b.hirerId);
-    items.push(item('Long trip: ' + cById(b.carId).make, `${b.days} days to ${b.dest} · ${h.name}`,
+    items.push(item('Long trip: ' + esc(cById(b.carId).make), `${b.days} days to ${esc(b.dest)} · ${esc(h.name)}`,
       `<a class="btn ghost sm" href="tel:+${h.phone}">Call +${h.phone}</a><button class="btn sm" onclick="approveTrip('${b.id}')">Approve</button>`)); });
-  S.bookings.filter(b => b.status === 'disputed').forEach(b => items.push(item('Issue: ' + cById(b.carId).make, `${uById(b.hirerId).name} · ${fmtDate(b.start)}`, `<button class="btn sm" onclick="resolveDispute('${b.id}')">Mark resolved</button>`)));
-  S.support.filter(s => s.status === 'open').forEach(s => items.push(item('Username change', `${uById(s.userId).name} (@${uById(s.userId).username}) wants @${s.wanted}`,
+  S.bookings.filter(b => b.status === 'disputed').forEach(b => items.push(item('Issue: ' + esc(cById(b.carId).make), `${esc(uById(b.hirerId).name)} · ${fmtDate(b.start)}`, `<button class="btn sm" onclick="resolveDispute('${b.id}')">Mark resolved</button>`)));
+  S.support.filter(s => s.status === 'open').forEach(s => items.push(item('Username change', `${esc(uById(s.userId).name)} (@${esc(uById(s.userId).username)}) wants @${esc(s.wanted)}`,
     `<button class="btn sm" onclick="applyUsername('${s.id}')">Apply</button><button class="btn ghost sm" onclick="dismissSupport('${s.id}')">Dismiss</button>`)));
   return `<div class="card"><h3>Waiting for you</h3>${items.length ? items.join('') : emptyState('All caught up', 'New approvals and issues will appear here.')}</div>`;
 }
@@ -1172,26 +1241,31 @@ function assignBlock(){
   const list = S.bookings.filter(b => b.mode === 'driver' && b.status === 'confirmed');
   const ok = S.users.filter(u => u.driverStatus === 'approved' && u.askStatus === 'approved');
   return `<div class="card"><h3>Assign drivers</h3>
-    ${list.length ? list.map(b => `<div class="item"><div class="muted">${cById(b.carId).make} · ${fmtDate(b.start)} · Pickup ${b.pickup} · ${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest : 'In town'}</div>
-      <div class="row"><select id="as-${b.id}" style="width:auto;flex:1;margin:0">${ok.map(u => `<option value="${u.id}">${u.name}${u.online ? ' (online)' : ''}</option>`).join('')}</select>
+    ${list.length ? list.map(b => `<div class="item"><div class="muted">${esc(cById(b.carId).make)} · ${fmtDate(b.start)} · Pickup ${esc(b.pickup)} · ${b.zone === 'upcountry' ? 'Upcountry to ' + esc(b.dest) : 'In town'}</div>
+      <div class="row"><select id="as-${b.id}" style="width:auto;flex:1;margin:0">${ok.map(u => `<option value="${u.id}">${esc(u.name)}${u.online ? ' (online)' : ''}</option>`).join('')}</select>
       <button class="btn sm" onclick="assignDriver('${b.id}')">Assign</button></div></div>`).join('') : emptyState('No trips waiting', 'Confirmed driver bookings will appear here.')}</div>`;
 }
 
 /* ============ HIRER ============ */
 function setFilter(k, v){ S.filter[k] = v; render(); }
+function clearFilters(){ S.filter = {city:'', type:'', from:'', to:''}; render(); }
 function browseView(){
   const f = S.filter;
-  const cars = S.cars.filter(c => c.status === 'live' && (!f.city || c.city === f.city) && (!f.type || c.type === f.type));
+  const from = f.from, to = f.to && f.to >= f.from ? f.to : f.from;
+  const cars = S.cars.filter(c => c.status === 'live' && (!f.city || c.city === f.city) && (!f.type || c.type === f.type) && (!from || carFree(c.id, from, to)));
   return `<h2>Find a car</h2><p class="muted" style="margin:4px 0 16px">Prices per day in UGX. Every listing is verified.</p>
     <div class="two">
       <select onchange="setFilter('city',this.value)" aria-label="Filter by city"><option value="">All cities</option>${CITIES.map(c => `<option ${f.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <select onchange="setFilter('type',this.value)" aria-label="Filter by type"><option value="">All types</option>${['Saloon','SUV','Van','4x4','Pickup'].map(t => `<option ${f.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
     </div>
-    <div class="cars">${cars.length ? cars.map(c => carMini(c)).join('') : emptyState('No cars match', 'Try another city or car type.', `<button class="btn ghost sm" onclick="setFilter('city','');setFilter('type','')">Clear filters</button>`)}</div>`;
+    <div class="two"><div><label>Free from</label><input type="date" min="${TODAY}" value="${f.from}" onchange="setFilter('from',this.value)"></div><div><label>Until</label><input type="date" min="${f.from || TODAY}" value="${f.to}" onchange="setFilter('to',this.value)"></div></div>
+    <div class="cars">${cars.length ? cars.map(c => carMini(c)).join('') : emptyState('No cars match', 'Try another city, car type or dates.', `<button class="btn ghost sm" onclick="clearFilters()">Clear filters</button>`)}</div>`;
 }
 function openCar(id){
-  S.carId = id; S.tab = 'car'; S.anim = true; S.payMethod = 'mtn';
-  S.draft = {mode:'self', zone:'town', start:'2026-12-20', end:'2026-12-21', dest:'', pickup:'Kololo', pickupOther:''};
+  S.carId = id; S.photoIdx = 0; S.tab = 'car'; S.anim = true; S.payMethod = 'mtn';
+  const s0 = S.filter.from && S.filter.from >= TODAY ? S.filter.from : addDays(TODAY, 1);
+  const e0 = S.filter.to && S.filter.to >= s0 ? S.filter.to : addDays(s0, 1);
+  S.draft = {mode:'self', zone:'town', start:s0, end:e0, dest:'', pickup:'Kololo', pickupOther:''};
   render();
 }
 function draftSet(k, v){
@@ -1204,14 +1278,15 @@ function setPayMethod(m){ S.payMethod = m; render(); }
 function carView(){
   const c = cById(S.carId), d = S.draft, q = quote(c, d), up = isUp(d), u = me();
   const long = up && q.days > S.settings.upLimitDays;
-  const canBook = u.idVerified && (d.mode === 'driver' || permitValid(u));
+  const busy = !carFree(c.id, d.start, d.end);
+  const canBook = !busy && u.idVerified && (d.mode === 'driver' || permitValid(u));
   const half = Math.ceil(q.total * S.settings.minPayPct / 100);
   return `<button class="link" onclick="navTo('browse')">← Back to cars</button>
-    <div class="row" style="margin-top:12px;gap:16px"><div class="cimg" style="width:96px;height:96px;margin:0;flex:0 0 auto">${carIcon(c.type)}</div>
-      <div style="flex:1;min-width:0"><h2>${c.make}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${c.city}</span>${stars(c.rating)}</div>
+    <div class="row" style="margin-top:12px;gap:16px"><div class="cimg" style="width:96px;height:96px;margin:0;flex:0 0 auto">${carPic(c)}</div>
+      <div style="flex:1;min-width:0"><h2>${esc(c.make)}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${esc(c.city)}</span>${stars(c.rating)}</div>
         <div class="row" style="gap:6px;margin-top:8px">${c.insured ? `<span class="trust">${icon('shield')} Insured</span>` : '<span class="tag warn">Not insured</span>'}${c.fleet ? '<span class="trust info">DriveShare fleet</span>' : ''}</div>
       </div></div>
-    ${trustStrip}
+    ${gallery(c)}${trustStrip}
     <div class="split" style="margin-top:6px"><div class="card">
       <h3>Your trip</h3>
       <label>How will you drive?</label>
@@ -1231,8 +1306,8 @@ function carView(){
       <p class="hint">Each calendar date counts as a day. Taken Monday, returned Tuesday is 2 days.</p>
       <label>Pickup point</label>
       <select onchange="draftSet('pickup', this.value)">${PICKUPS.map(p => `<option ${d.pickup === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
-      ${d.pickup === 'Other' ? `<input value="${d.pickupOther}" placeholder="Type the pickup place" onchange="draftSet('pickupOther', this.value)">` : ''}
-      ${up ? `<label>Destination</label><input value="${d.dest}" placeholder="e.g. Jinja" onchange="draftSet('dest', this.value)">` : ''}
+      ${d.pickup === 'Other' ? `<input value="${esc(d.pickupOther)}" placeholder="Type the pickup place" onchange="draftSet('pickupOther', this.value)">` : ''}
+      ${up ? `<label>Destination</label><input value="${esc(d.dest)}" placeholder="e.g. Jinja" onchange="draftSet('dest', this.value)">` : ''}
       ${long ? `<div class="notice">Upcountry trips longer than ${S.settings.upLimitDays} days need our approval. We'll call you on +${u.phone}.</div>` : ''}
     </div>
     <div class="card"><h3>Price</h3>
@@ -1242,6 +1317,7 @@ function carView(){
       <div class="line"><span>Refundable deposit</span><span>${ugx(DEPOSIT)}</span></div>
       <div class="line total"><span>Total</span><span>${ugx(q.total + DEPOSIT)}</span></div>
       <p class="muted" style="margin:10px 0 14px">Pay at least ${S.settings.minPayPct}% (${ugx(half)}) to confirm. Free cancellation up to 48h before pickup.</p>
+      ${busy ? `<div class="notice">This car is already booked for some of these dates. Please pick other dates.</div>` : ''}
       ${!u.idVerified ? `<p class="muted" style="margin-bottom:10px">Add your ID in Account to book.</p>` : ''}
       ${d.mode === 'self' && !permitValid(u) ? `<p class="muted" style="margin-bottom:10px">Self-drive needs a valid permit in Account.</p>` : ''}
       <button class="btn dark block" ${canBook ? '' : 'disabled'} onclick="book('${c.id}')">Request booking</button>
@@ -1252,6 +1328,8 @@ function book(cid){
   if (!u.idVerified){ S.msg = 'Please add your ID in Account before you book.'; return render(); }
   if (d.mode === 'self' && !permitValid(u)){ S.msg = 'Self-drive needs a valid driving permit in Account.'; return render(); }
   if (d.end < d.start){ S.msg = 'The return date cannot be before the pickup date.'; return render(); }
+  if (d.start < TODAY){ S.msg = 'Please choose a pickup date from today onwards.'; return render(); }
+  if (!carFree(cid, d.start, d.end)){ S.msg = 'Please choose other dates. This car is already booked for part of that period.'; return render(); }
   if (isUp(d) && !d.dest.trim()){ S.msg = 'Add a destination for an upcountry trip.'; return render(); }
   const q = quote(c, d);
   const b = Object.assign({id:'b' + (++S.seq), ref:nextRef(), carId:cid, hirerId:u.id, mode:d.mode, zone:d.zone, start:d.start, end:d.end,
@@ -1265,7 +1343,14 @@ function payOptions(b){
   const m = S.settings.minPayPct;
   return [m, ...[75, 100].filter(p => p > m)].map(p => `<option value="${p}">${p}% (${ugx(Math.round(b.total * p / 100))})</option>`).join('');
 }
+function markPaid(id){
+  const b = S.bookings.find(x => x.id === id); if (!b || b.status !== 'accepted') return;
+  b.paid = Math.max(b.paid || 0, minPay(b)); b.status = 'confirmed';
+  log('Admin recorded payment of ' + ugx(b.paid) + ' for ' + cById(b.carId).make);
+  S.msg = 'Payment recorded. Booking confirmed.'; render();
+}
 function payBk(id){
+  if (!PAYMENTS_LIVE && !DEMO) return;
   const b = S.bookings.find(x => x.id === id);
   const pct = +document.getElementById('pp-' + id).value;
   b.paid = Math.max(minPay(b), Math.round(b.total * pct / 100));
@@ -1284,23 +1369,26 @@ function tripsView(){
   return `<h2>My trips</h2><p class="muted" style="margin:4px 0 16px">Every booking has a reference and a live status.</p><div>` + list.map(b => {
     const c = cById(b.carId), bal = b.total - (b.paid || 0);
     return `<div class="card">
-      <div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
-      <p class="muted" style="margin-top:4px">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</p>
-      <p class="muted">Pickup ${b.pickup}${b.driverId ? ' · Driver: ' + uById(b.driverId).name + ' (+' + uById(b.driverId).phone + ')' : ''}</p>
+      <div class="row between"><b>${esc(c.make)}</b>${tag(b.status)}</div>
+      <p class="muted" style="margin-top:4px">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + esc(b.dest) : ''}</p>
+      <p class="muted">Pickup ${esc(b.pickup)}${b.driverId ? ' · Driver: ' + esc(uById(b.driverId).name) + ' (+' + uById(b.driverId).phone + ')' : ''}</p>
       <div class="muted" style="margin-top:6px;font-size:12.5px">${STATUS_HELP[b.status] || ''}</div>
       ${b.status !== 'declined' && b.status !== 'cancelled' ? stepperFor(b) : ''}
       <div class="line" style="margin-top:8px"><span>Total</span><b>${ugx(b.total + DEPOSIT)}</b></div>
       <div class="line"><span>Paid so far</span><span>${ugx(b.paid || 0)}</span></div>
+      ${b.refundDue ? `<div class="line"><span>Refund due</span><b>${ugx(b.refundDue)}</b></div>` : ''}
       ${b.status === 'accepted' ? `<div class="row" style="margin-top:12px"><select id="pp-${b.id}" style="width:auto;margin:0">${payOptions(b)}</select></div>
         <div class="pay-chips">
           <button type="button" class="pay-chip ${S.payMethod==='mtn'?'on':''}" onclick="setPayMethod('mtn')"><span class="dot mtn"></span>MTN MoMo</button>
           <button type="button" class="pay-chip ${S.payMethod==='airtel'?'on':''}" onclick="setPayMethod('airtel')"><span class="dot airtel"></span>Airtel Money</button>
           <button type="button" class="pay-chip ${S.payMethod==='card'?'on':''}" onclick="setPayMethod('card')"><span class="dot card"></span>Card</button>
         </div>
-        <button class="btn dark block" onclick="payBk('${b.id}')">Pay and confirm</button>` : ''}
+        ${PAYMENTS_LIVE || DEMO ? `${PAYMENTS_LIVE ? '' : '<p class="muted" style="margin:10px 0">Test mode: no money is taken.</p>'}<button class="btn dark block" onclick="payBk('${b.id}')">Pay and confirm</button>`
+          : `<p class="muted" style="margin:10px 0">Online payment is coming soon. Message us on WhatsApp to pay by mobile money and we will confirm your trip.</p><a class="btn dark block" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent('Hello DriveShare, I want to pay for booking ' + (b.ref || ''))}">Pay on WhatsApp</a>`}` : ''}
       ${['confirmed','driver_assigned','active'].includes(b.status) && bal > 0 ? `<div class="row" style="margin-top:12px"><span class="muted">Balance ${ugx(bal)}</span><button class="btn sm" onclick="payBalance('${b.id}')">Pay balance</button></div>` : ''}
       <div class="row" style="margin-top:12px">
-        ${['requested','admin_review','accepted'].includes(b.status) ? `<button class="btn ghost sm" onclick="setBk('${b.id}','cancelled')">Cancel</button>` : ''}
+        ${['requested','admin_review','accepted'].includes(b.status) || (['confirmed','driver_assigned'].includes(b.status) && canFreeCancel(b)) ? `<button class="btn ghost sm" onclick="cancelBk('${b.id}')">Cancel</button>` : ''}
+        ${['confirmed','driver_assigned'].includes(b.status) && !canFreeCancel(b) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${WA}">Cancel via support</a>` : ''}
         ${PAID_STATES.includes(b.status) ? `<button class="btn ghost sm" onclick="openReceipt('${b.id}')">View receipt</button>` : ''}
         ${['active','completed'].includes(b.status) ? `<button class="btn ghost sm" onclick="setBk('${b.id}','disputed')">Report an issue</button>` : ''}
       </div>
@@ -1311,10 +1399,10 @@ function tripsView(){
 /* ============ OWNER ============ */
 function carsView(){
   const mine = S.cars.filter(c => c.ownerId === me().id), ok = me().idVerified;
-  return `<h2>My cars</h2><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carIcon(c.type)}</div>
-      <div class="row between"><b>${c.make}</b><span class="tag ${c.status === 'live' ? '' : 'warn'}">${c.status === 'live' ? 'Live' : 'Awaiting approval'}</span></div>
-      <div class="row between" style="margin-top:4px"><span class="muted">${c.city} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
-      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p></div>`).join('') : emptyState('No cars yet', 'List your first car and start earning.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
+  return `<h2>My cars</h2><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carPic(c)}</div>
+      <div class="row between"><b>${esc(c.make)}</b><span class="tag ${c.status === 'live' ? '' : 'warn'}">${c.status === 'live' ? 'Live' : 'Awaiting approval'}</span></div>
+      <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
+      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p><label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'List your first car and start earning.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
     ${ok ? '' : `<div class="notice">Add your ID in Account before you list a car.</div>`}
     <div class="card" id="addCarForm" style="max-width:580px"><h3>List a car</h3>
       <form onsubmit="addCar(event)">
@@ -1326,6 +1414,7 @@ function carsView(){
           <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
         <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
+        <label>Photos (up to 4, optional)</label><input name="photos" type="file" accept="image/*" multiple>
         <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
         <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
         <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
@@ -1347,6 +1436,7 @@ function listCarView(){
           <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
         </div>
         <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
+        <label>Photos (up to 4, optional)</label><input name="photos" type="file" accept="image/*" multiple>
         <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
         <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
         <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
@@ -1355,11 +1445,13 @@ function listCarView(){
       </form>
     </div>`;
 }
-function addCar(e){
+async function addCar(e){
   e.preventDefault(); const f = e.target, u = me();
+  let photos = [];
+  try { photos = await readPhotos(f.photos.files); } catch(err){ S.msg = 'Please choose JPG or PNG images under 15 MB.'; return render(); }
   S.cars.push({id:'c' + (++S.seq), ownerId:u.id, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
     seats:+f.seats.value, city:f.city.value, daily:+f.daily.value, driverOk:f.driverOk.checked, upOk:f.upOk.checked,
-    insured:f.insured.checked, status:'pending', rating:{score:0, count:0}});
+    insured:f.insured.checked, status:'pending', rating:{score:0, count:0}, photos});
   if (!u.roles.includes('owner')) u.ownerApplied = 'pending';
   log(u.name + ' listed ' + f.make.value.trim() + ' for approval');
   S.msg = u.ownerApplied === 'pending'
@@ -1377,7 +1469,7 @@ function earnView(){
   return `<h2>Earnings</h2>
     <div class="card" style="margin-top:16px"><div class="muted">Your earnings</div><h1 style="font-size:36px;margin:6px 0">${ugx(net)}</h1>
       <p class="muted">Car rental ${ugx(gross)} minus DriveShare's ${S.settings.commission}% share. Paid out weekly. Driver fees go to the driver service.</p></div>
-    <div class="card">${rows.length ? rows.map(b => `<div class="line"><span>${cById(b.carId).make} · ${fmtDate(b.start)}</span><span>${ugx(ownerNet(b))}</span></div>`).join('') : emptyState('Nothing earned yet', 'Completed trips will appear here.')}</div>`;
+    <div class="card">${rows.length ? rows.map(b => `<div class="line"><span>${esc(cById(b.carId).make)} · ${fmtDate(b.start)}</span><span>${ugx(ownerNet(b))}</span></div>`).join('') : emptyState('Nothing earned yet', 'Completed trips will appear here.')}</div>`;
 }
 
 /* ============ DRIVER ============ */
@@ -1394,7 +1486,7 @@ function driverEarnView(){
   return `<h2>Earnings</h2>
     <div class="card" style="margin-top:16px"><div class="muted">Earned from completed trips</div><h1 style="font-size:36px;margin:6px 0">${ugx(total)}</h1>
       <p class="muted">Paid out weekly to your mobile money number.</p></div>
-    <div class="card">${done.length ? done.map(b => `<div class="line"><span>${cById(b.carId).make} · ${fmtDate(b.start)}</span><span>${ugx(driverPay(b))}</span></div>`).join('') : emptyState('No completed trips yet', 'Completed trips will appear here.')}</div>`;
+    <div class="card">${done.length ? done.map(b => `<div class="line"><span>${esc(cById(b.carId).make)} · ${fmtDate(b.start)}</span><span>${ugx(driverPay(b))}</span></div>`).join('') : emptyState('No completed trips yet', 'Completed trips will appear here.')}</div>`;
 }
 function submitAsk(e){
   e.preventDefault(); const f = e.target, u = me();
@@ -1443,6 +1535,7 @@ function assignDriver(bid){
 }
 function acceptBk(id){
   const b = S.bookings.find(x => x.id === id);
+  if (!carFree(b.carId, b.start, b.end, b.id)){ S.msg = 'Please decline this request. Another booking already holds these dates.'; return render(); }
   if (isLong(b)){ b.status = 'admin_review'; log('Long upcountry trip sent to admin'); S.msg = 'Accepted. This long trip needs DriveShare approval — we will call you.'; }
   else { b.status = 'accepted'; log('Booking accepted for ' + cById(b.carId).make); S.msg = 'Accepted. The hirer can now pay.'; }
   render();
@@ -1450,10 +1543,18 @@ function acceptBk(id){
 function confirmAsOwner(id){
   const b = S.bookings.find(x => x.id === id); if (!b) return;
   const c = cById(b.carId), owner = uById(c.ownerId);
+  if (!carFree(b.carId, b.start, b.end, b.id)){ S.msg = 'Please decline this request. Another booking already holds these dates.'; return render(); }
   if (isLong(b)){ b.status = 'admin_review'; S.msg = 'Confirmed on owner\'s behalf. Long trip still needs your final approval.'; }
   else { b.status = 'accepted'; S.msg = 'Confirmed on owner\'s behalf. Hirer can now pay.'; }
   log('Admin confirmed ' + c.make + ' for ' + owner.name);
   render();
+}
+function cancelBk(id){
+  const b = S.bookings.find(x => x.id === id); if (!b) return;
+  if (PAID_STATES.includes(b.status) && !canFreeCancel(b)){ S.msg = 'Please contact support. Free cancellation closed 48 hours before pickup.'; return render(); }
+  if (b.paid) b.refundDue = b.paid;
+  b.status = 'cancelled'; log(cById(b.carId).make + ': cancelled by hirer');
+  S.msg = b.refundDue ? 'Booking cancelled. Support will refund ' + ugx(b.refundDue) + '.' : 'Booking cancelled.'; render();
 }
 function setBk(id, status){
   const b = S.bookings.find(x => x.id === id);
@@ -1464,21 +1565,22 @@ function bookingsView(){
   return `<h2>All bookings</h2><p class="muted" style="margin:4px 0 16px">If the owner is offline, call them and confirm on their behalf.</p>
     <div class="card">${S.bookings.map(b => {
     const c = cById(b.carId), h = uById(b.hirerId), owner = uById(c.ownerId);
-    return `<div class="item"><div><b>${c.make}</b> <span class="muted" style="font-family:ui-monospace,monospace;font-size:11.5px">${b.ref || ''}</span>
-      <div class="muted">${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${modeText(b)} · Pickup ${b.pickup}</div>
-      <div class="muted" style="font-size:12px">Owner: ${owner.name} (+${owner.phone})</div></div>
+    return `<div class="item"><div><b>${esc(c.make)}</b> <span class="muted" style="font-family:ui-monospace,monospace;font-size:11.5px">${esc(b.ref || '')}</span>
+      <div class="muted">${esc(h.name)} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${modeText(b)} · Pickup ${esc(b.pickup)}</div>
+      <div class="muted" style="font-size:12px">Owner: ${esc(owner.name)} (+${owner.phone})</div></div>
       <div class="row between"><div>${tag(b.status)}</div><div class="muted">${ugx(b.total)} · Paid ${ugx(b.paid || 0)}</div></div>
       ${b.status === 'requested' ? `<div class="row">
         <a class="btn ghost sm" href="tel:+${owner.phone}">Call owner</a>
         <button class="btn sm" onclick="confirmAsOwner('${b.id}')">Confirm on behalf</button>
       </div>` : ''}
+      ${b.status === 'accepted' ? `<div class="row"><button class="btn sm" onclick="markPaid('${b.id}')">Record payment received</button></div>` : ''}
     </div>`;
   }).join('')}</div>`;
 }
 function usersView(){
   return `<h2>Users</h2><div class="card" style="margin-top:16px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px">
     <tr style="color:var(--muted);font-weight:500"><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Name</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Phone</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Roles</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">ID</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Permit</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Driver</th></tr>
-    ${S.users.map(u => `<tr><td style="padding:12px 8px;border-bottom:1px solid var(--line)"><b>${u.name}</b><div class="muted">@${u.username}</div></td>
+    ${S.users.map(u => `<tr><td style="padding:12px 8px;border-bottom:1px solid var(--line)"><b>${esc(u.name)}</b><div class="muted">@${esc(u.username)}</div></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)"><a href="tel:+${u.phone}" style="color:var(--green)">+${u.phone}</a></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.roles.map(r => LABEL[r]).join(', ')}</td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.idVerified ? '<span class="tag">Verified</span>' : '<span class="tag bad">Missing</span>'}</td>
@@ -1508,10 +1610,10 @@ function saveSettings(e){
 /* ============ ACCOUNT ============ */
 function profileView(){
   const u = me();
-  return `<h2>${u.name}</h2><p class="muted">@${u.username} · +${u.phone} · ${u.city || ''}${u.joined ? ' · Joined ' + u.joined : ''}</p>
+  return `<h2>${esc(u.name)}</h2><p class="muted">@${esc(u.username)} · +${u.phone} · ${esc(u.city || '')}${u.joined ? ' · Joined ' + u.joined : ''}</p>
     <div class="split" style="margin-top:18px"><div>
       <div class="card"><h3>ID verification</h3>
-        ${u.idVerified ? `<div class="line"><span>${u.idType}</span><span class="tag">Verified</span></div>` :
+        ${u.idVerified ? `<div class="line"><span>${esc(u.idType)}</span><span class="tag">Verified</span></div>` :
           `<form onsubmit="submitId(event)">
             <label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select>
             <label>ID number</label><input name="idNumber" required>
@@ -1558,7 +1660,9 @@ function saveData(){
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify({users:S.users, cars:S.cars, bookings:S.bookings, support:S.support,
       notifications:S.notifications, settings:S.settings, log:S.log, seq:S.seq}));
-  } catch(e){}
+  } catch(e){
+    if (!window._quota){ window._quota = true; toast('Your browser storage is full. New photos may not be kept.', true); }
+  }
 }
 function loadData(){
   try {
@@ -1572,13 +1676,26 @@ function loadData(){
 loadData();
 
 // --- BOOT / RESTORE SESSION ---
-let savedSession = null;
-try { savedSession = localStorage.getItem('ds_session'); } catch(e){}
-if (savedSession) {
-  const user = S.users.find(u => u.id === savedSession);
-  if (user) { S.me = user.id; S.role = user.roles[0]; }
+async function migratePasswords(){
+  let changed = false;
+  for (const u of S.users){
+    if (!u.password) continue;
+    if (!DEMO && u.password === '123456'){ delete u.password; u.locked = true; }
+    else await setPassword(u, u.password);
+    changed = true;
+  }
+  if (changed) saveData();
 }
-render();
+(async function boot(){
+  try { await migratePasswords(); } catch(e){ console.error(e); }
+  let savedSession = null;
+  try { savedSession = localStorage.getItem('ds_session'); } catch(e){}
+  if (savedSession) {
+    const user = S.users.find(u => u.id === savedSession);
+    if (user) { S.me = user.id; S.role = user.roles[0]; }
+  }
+  render();
+})();
 </script>
 </body>
 </html>
