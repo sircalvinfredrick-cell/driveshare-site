@@ -875,6 +875,7 @@ function _render(){
   if (m) toast(m);
   if (anim) { window.scrollTo(0, 0); countUp(); }
   initReveal();
+  saveData();
 }
 function navTo(t){
   const key = S.tab === 'car' ? 'browse' : S.tab;
@@ -1551,8 +1552,28 @@ document.addEventListener('click', e => {
   closeMenus(); render();
 });
 
+// --- SAVE / LOAD DATA ---
+const DATA_KEY = 'ds_data_v1';
+function saveData(){
+  try {
+    localStorage.setItem(DATA_KEY, JSON.stringify({users:S.users, cars:S.cars, bookings:S.bookings, support:S.support,
+      notifications:S.notifications, settings:S.settings, log:S.log, seq:S.seq}));
+  } catch(e){}
+}
+function loadData(){
+  try {
+    const d = JSON.parse(localStorage.getItem(DATA_KEY) || 'null');
+    if (!d || !Array.isArray(d.users) || !Array.isArray(d.cars) || !Array.isArray(d.bookings)) return;
+    S.users = d.users; S.cars = d.cars; S.bookings = d.bookings;
+    S.support = d.support || []; S.notifications = d.notifications || S.notifications;
+    S.settings = d.settings || S.settings; S.log = d.log || S.log; S.seq = d.seq || S.seq;
+  } catch(e){}
+}
+loadData();
+
 // --- BOOT / RESTORE SESSION ---
-const savedSession = localStorage.getItem('ds_session');
+let savedSession = null;
+try { savedSession = localStorage.getItem('ds_session'); } catch(e){}
 if (savedSession) {
   const user = S.users.find(u => u.id === savedSession);
   if (user) { S.me = user.id; S.role = user.roles[0]; }
