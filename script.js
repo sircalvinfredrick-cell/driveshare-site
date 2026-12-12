@@ -3,7 +3,7 @@
    ========================================================== */
 // WhatsApp number in international format, digits only.
 // Uganda example: 0772 123456 becomes 256772123456
-var WHATSAPP_NUMBER = "256700000000";
+var WHATSAPP_NUMBER = "256704111333";
 
 // Optional: a Formspree (or similar) URL. Leave empty to send
 // sign-ups through WhatsApp instead.
