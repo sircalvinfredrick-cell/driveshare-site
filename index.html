@@ -712,7 +712,7 @@ async function signup(e){
   const f = e.target;
   if (f.dataset.step === '1'){ await signupNext(f); return false; }
   const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
-  const hasId = f.hasId.value === 'yes', name = f.name.value.trim();
+  const name = f.name.value.trim();
   const intent = f.intent ? f.intent.value : 'hire';
   try {
     const r = await sbFetch('/auth/v1/signup', {method:'POST', body:JSON.stringify({email:authEmail(un), password:f.password.value,
@@ -720,9 +720,8 @@ async function signup(e){
     if (!r.access_token){ toast('Sign-up is switched off for now. Please contact support.', true); return false; }
     setSession(r);
     let tab = intent === 'list' ? 'listCar' : intent === 'drive' ? 'home' : 'browse';
-    await enter(tab, hasId ? 'Welcome, ' + name + '.' : 'Welcome, ' + name + '. Add a valid ID in Account before you book.');
+    await enter(tab, 'Welcome, ' + name + '. Add your ID in Account before you book.');
     const u = me();
-    if (hasId){ u.idVerified = true; u.idType = f.idType.value; }
     if (intent === 'list') u.ownerApplied = 'listing';
     if (intent === 'drive'){ u.roles.push('driver'); u.driverStatus = 'pending'; u.askStatus = 'none'; }
     log(name + ' joined DriveShare'); saveData();
@@ -991,7 +990,7 @@ function _render(){
     if (shellUser !== S.me || !document.getElementById('content')){ buildShell(); shellUser = S.me; shellRole = null; }
     const sig = tabs.map(t => t[0] + t[1]).join('|'); if (shellRole !== sig){ fillNav(); shellRole = sig; }
     syncNav(pop);
-    const idWarn = !me().idVerified ? `<div class="notice">Your ID is not verified yet — you can't book or list cars. <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
+    const idWarn = (!me().idVerified && me().roles.includes('hirer') && !me().roles.includes('admin')) ? `<div class="notice">Your ID is not verified yet — you can't book cars until it is. <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
     const pwWarn = me().mustChange ? `<div class="notice">Please choose a new password. <button class="link" onclick="navTo('profile')">Change it in Account</button></div>` : '';
     const c = document.getElementById('content');
     c.className = 'content' + (anim ? ' anim' : '');
@@ -1143,10 +1142,6 @@ function authView(){
             <div class="st2">
               <label>What brings you here?</label><select name="intent"><option value="hire">I want to hire a car</option><option value="list">I want to list my car</option><option value="drive">I want to drive for DriveShare</option></select>
               <label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select>
-              <label>Do you have a valid ID?</label>
-              <select name="hasId" onchange="this.form.idType.parentElement.hidden = this.value !== 'yes'">
-                <option value="yes">Yes</option><option value="no">No, I will add it later</option></select>
-              <div><label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select></div>
               <div class="row"><button type="button" class="btn ghost" onclick="signupBack(this.form)">Back</button><button class="btn dark" style="flex:1">Create account</button></div>
             </div>
           </form>
@@ -1160,7 +1155,7 @@ function authView(){
 /* ============ DASHBOARDS ============ */
 function attention(u){
   const a = [], car = b => cById(b.carId) || {};
-  if (!u.idVerified) a.push(['Add your ID', 'Needed before you can book or list a car.', 'profile', 'Add ID']);
+  if (!u.idVerified && u.roles.includes('hirer') && !u.roles.includes('admin')) a.push(['Add your ID', 'Needed before you can book a car. You can list a car without it.', 'profile', 'Add ID']);
   S.bookings.filter(b => b.hirerId === u.id && b.status === 'accepted').forEach(b => a.push(['Pay for ' + esc(car(b).make), 'The owner accepted. Pay to confirm your trip.', 'trips', 'Pay now']));
   S.bookings.filter(b => car(b).ownerId === u.id && b.status === 'requested').forEach(b => a.push(['Reply to ' + esc((uById(b.hirerId) || {}).name), esc(car(b).make) + ' · ' + fmtDate(b.start) + ' to ' + fmtDate(b.end), 'requests', 'Review']));
   S.cars.filter(c => c.ownerId === u.id && c.status === 'changes').forEach(c => a.push(['Update ' + esc(c.make), esc(c.note || 'Our team asked for changes.'), 'cars', 'Fix it']));
@@ -1499,12 +1494,11 @@ function rejectCar(id){
   notify(c.ownerId, c.make + ' needs changes: ' + c.note, 'cars'); log('Admin asked for changes on ' + c.make); S.msg = 'Sent back to the owner.'; render();
 }
 function carsView(){
-  const mine = S.cars.filter(c => c.ownerId === me().id), ok = me().idVerified;
+  const mine = S.cars.filter(c => c.ownerId === me().id), ok = true;
   return `<h2>My cars</h2><p class="muted" style="margin:4px 0 0">${carSummary(mine)}</p><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carPic(c)}</div>
       <div class="row between"><b>${esc(c.make)}</b>${carStatusTag(c)}</div>
       <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
       <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p>${carExtras(c)}<label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'Add your first car. It takes about 3 minutes.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
-    ${ok ? '' : `<div class="notice">Add your ID in Account before you list a car.</div>`}
     <div class="card" id="addCarForm" style="max-width:580px"><h3>List a car</h3>
       <form onsubmit="addCar(event)">
         <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
