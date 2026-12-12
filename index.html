@@ -1067,4 +1067,71 @@ function bookingsView(){
   return `<h2>All bookings</h2><div class="card" style="margin-top:16px">${S.bookings.map(b => {
     const c = cById(b.carId), h = uById(b.hirerId);
     return `<div class="line"><div><b>${c.make}</b><div class="muted">${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${modeText(b)} · Pickup ${b.pickup}</div></div>
-      <div style="text-align:right">${tag(b.status)}
+      <div style="text-align:right">${tag(b.status)}<div class="muted" style="margin-top:4px">${ugx(b.total)} · Paid ${ugx(b.paid || 0)}</div></div></div>`;
+  }).join('')}</div>`;
+}
+function usersView(){
+  return `<h2>Users</h2><div class="card" style="margin-top:16px;overflow-x:auto"><table class="table">
+    <tr><th>Name</th><th>Phone</th><th>Roles</th><th>ID</th><th>Permit</th><th>Driver</th></tr>
+    ${S.users.map(u => `<tr><td><b>${u.name}</b><div class="muted">@${u.username}</div></td>
+      <td><a href="tel:+${u.phone}">+${u.phone}</a></td><td>${u.roles.map(r => LABEL[r]).join(', ')}</td>
+      <td>${u.idVerified ? '<span class="tag">Verified</span>' : '<span class="tag bad">Missing</span>'}</td>
+      <td>${u.permit && u.permit.ok ? (permitValid(u) ? '<span class="tag">To ' + u.permit.expiry + '</span>' : '<span class="tag bad">Expired</span>') : '<span class="muted">None</span>'}</td>
+      <td>${u.driverStatus || '-'}</td></tr>`).join('')}
+  </table></div>`;
+}
+function settingsView(){
+  const s = S.settings;
+  return `<h2>Platform settings</h2><div class="card" style="margin-top:16px;max-width:580px"><form onsubmit="saveSettings(event)">
+    <label>DriveShare share of car rental (%)</label><input name="commission" type="number" min="0" max="100" value="${s.commission}">
+    <label>Driver, in town (UGX per day, charged to hirer)</label><input name="townDriver" type="number" value="${s.townDriver}">
+    <label>Driver, upcountry (UGX per day, charged to hirer)</label><input name="upDriver" type="number" value="${s.upDriver}">
+    <label>Driver overnight allowance (UGX per night)</label><input name="overnight" type="number" value="${s.overnight}">
+    <label>Upcountry trips longer than this many days need approval</label><input name="upLimitDays" type="number" min="1" value="${s.upLimitDays}">
+    <label>Minimum payment to confirm a booking (%)</label><input name="minPayPct" type="number" min="1" max="100" value="${s.minPayPct}">
+    <button class="btn dark block" style="margin-top:6px">Save settings</button>
+  </form></div>`;
+}
+function saveSettings(e){
+  e.preventDefault(); const f = e.target;
+  S.settings = {commission:+f.commission.value, townDriver:+f.townDriver.value, upDriver:+f.upDriver.value,
+    overnight:+f.overnight.value, upLimitDays:+f.upLimitDays.value, minPayPct:+f.minPayPct.value};
+  log('Admin updated settings'); S.msg = 'Settings saved. New bookings use these values.'; render(); return false;
+}
+
+/* ============ ACCOUNT ============ */
+function profileView(){
+  const u = me();
+  return `<h2>${u.name}</h2><p class="muted">@${u.username} · +${u.phone} · ${u.city || ''}</p>
+    <div class="split" style="margin-top:18px"><div>
+      <div class="card"><h3>ID verification</h3>
+        ${u.idVerified ? `<div class="line"><span>${u.idType}</span><span class="tag">Verified</span></div>` :
+          `<form onsubmit="submitId(event)">
+            <label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select>
+            <label>ID number</label><input name="idNumber" required>
+            <button class="btn dark block">Submit ID (demo verify)</button></form>`}
+      </div>
+      <div class="card"><h3>Driving permit</h3>
+        ${u.permit && u.permit.ok ? `<div class="line"><span>Valid until</span><span class="tag ${permitValid(u) ? '' : 'bad'}">${fmtDate(u.permit.expiry)}${permitValid(u) ? '' : ' (expired)'}</span></div>` : ''}
+        <form onsubmit="submitPermit(event)">
+          <label>Permit expiry date</label><input name="expiry" type="date" required>
+          <button class="btn ghost block">Save permit</button></form>
+        <p class="hint" style="margin:10px 0 0">Needed only for self-drive.</p>
+      </div></div><div>
+      <div class="card"><h3>Roles</h3><p class="muted" style="margin-bottom:12px">One account, several roles.</p>
+        <div class="row">
+        ${!hasRole('owner') ? `<button class="btn dark sm" onclick="addRole('owner')">Become an owner</button>` : ''}
+        ${!hasRole('driver') ? `<button class="btn dark sm" onclick="addRole('driver')">Apply to be a driver</button>` : ''}
+        </div>
+        ${hasRole('driver') ? `<p class="muted">Driver status: ${u.driverStatus}</p>` : ''}
+      </div>
+      <div class="card"><h3>Username</h3><p class="muted" style="margin-bottom:12px">Usernames cannot be changed. If you need a change, ask support.</p>
+        <form onsubmit="requestUsername(event)"><input name="wanted" placeholder="New username"><button class="btn ghost block">Ask support</button></form></div>
+      <button class="btn ghost" onclick="logout()">Log out</button>
+    </div></div>`;
+}
+
+render();
+</script>
+</body>
+</html>
