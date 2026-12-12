@@ -468,7 +468,7 @@ const carIcon = type => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke=
 
 /* ============ STATE ============ */
 const S = {
-  me:null, role:null, tab:'home', page:'home', authMode:'login', carId:null, draft:null, msg:'', seq:100,
+  me:null, idSubs:[], docView:null, role:null, tab:'home', page:'home', authMode:'login', carId:null, draft:null, msg:'', seq:100,
   anim:true, pop:false, collapsed:false,
   filter:{city:'', type:'', from:'', to:''}, log:[], support:[],
   bellOpen:false, acctOpen:false,
@@ -777,18 +777,6 @@ async function signup(e){
   }
   return false;
 }
-function submitId(e){
-  e.preventDefault(); const f = e.target, u = me();
-  u.idType = f.idType.value; u.idVerified = true;
-  log(u.name + ' verified ID');
-  S.msg = 'ID submitted and verified. You can book now.'; render(); return false;
-}
-function submitPermit(e){
-  e.preventDefault(); const exp = e.target.expiry.value;
-  if (!exp || exp < TODAY){ S.msg = 'That permit has expired or has no expiry date.'; render(); return false; }
-  me().permit = {ok:true, expiry:exp};
-  S.msg = 'Permit saved. Valid until ' + fmtDate(exp) + '.'; render(); return false;
-}
 function requestUsername(e){
   e.preventDefault();
   const w = e.target.wanted.value.trim().toLowerCase();
@@ -905,7 +893,7 @@ function curTabs(){
   return [['home','Home','home']].concat(...ROLE_ORDER.map(r => by[r]), [['profile','Account','user']]);
 }
 const adminWaiting = () => S.cars.filter(c => c.status === 'pending').length + S.users.filter(u => u.driverStatus === 'pending' || u.askStatus === 'pending').length
-  + S.bookings.filter(b => b.status === 'admin_review' || b.status === 'disputed').length + S.support.filter(x => x.status === 'open').length;
+  + S.bookings.filter(b => b.status === 'admin_review' || b.status === 'disputed').length + S.support.filter(x => x.status === 'open').length + S.idSubs.filter(x => x.status === 'pending').length;
 function badgeFor(k){
   const u = me(), car = b => cById(b.carId) || {};
   if (k === 'trips') return S.bookings.filter(b => b.hirerId === u.id && b.status === 'accepted').length;
@@ -1026,7 +1014,7 @@ function render(){
     return;
   }
   const portal = document.getElementById('portal');
-  portal.innerHTML = renderReceipt() + renderPolicy();
+  portal.innerHTML = renderReceipt() + renderPolicy() + renderDocs();
 }
 function _render(){
   const app = document.getElementById('app');
@@ -1347,7 +1335,13 @@ function pendingDriverCard(u){
 function approvalsBlock(){
   const items = [];
   S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}<div style="margin-top:6px"><span class="plate">${esc(c.plate || 'No plate')}</span>${c.logbookNo ? ' · Logbook ' + esc(c.logbookNo) : ''}${c.insExpiry ? ' · Insurance to ' + esc(c.insExpiry) : ''}${carSpecs(c) ? ' · ' + carSpecs(c) : ''}</div><div class="row" style="margin-top:8px;gap:6px">${(c.photos || []).length ? c.photos.map(p => `<img src="${esc(p)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:8px">`).join('') : '<span class="tag warn">No photos</span>'}</div>`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button><button class="btn ghost sm" onclick="rejectCar('${c.id}')">Request changes</button>`)));
-  S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + esc(u.name), `@${esc(u.username)} · ${esc(u.city)}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
+  S.idSubs.filter(x => x.status === 'pending').forEach(x => { const w = uById(x.userId);
+    items.push(item('ID check: ' + esc(w.name), `@${esc(w.username)}${x.front ? ' · ' + esc(x.idType) + ' ' + esc(x.idNumber) : ''}${x.permit ? ' · Permit to ' + esc(x.permitExpiry) : ''}`,
+      `<button class="btn ghost sm" onclick="viewDocs('${x.id}')">View photos</button>
+       <input id="rj-${x.id}" placeholder="Reason, if rejecting" style="width:170px;margin:0">
+       <button class="btn sm" onclick="reviewDocs('${x.id}', true)">Approve</button>
+       <button class="btn ghost sm" onclick="reviewDocs('${x.id}', false)">Reject</button>`)); });
+  S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + esc(u.name), `@${esc(u.username)} · ${esc(u.city)} · ${u.idVerified ? 'ID verified' : 'ID not verified yet'}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
   S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + esc(u.name), `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
     `<button class="btn sm" onclick="approveAsk('${u.id}')">Approve ask</button>
      <input id="ct-${u.id}" type="number" placeholder="Town" style="width:100px;margin:0"><input id="cu-${u.id}" type="number" placeholder="Upcountry" style="width:110px;margin:0">
@@ -1690,7 +1684,7 @@ function approveCar(id){
   S.msg = 'Car approved. ' + owner.name + ' now has owner access.';
   render();
 }
-function approveDriver(id){ uById(id).driverStatus = 'approved'; log('Admin approved driver ' + uById(id).name); S.msg = 'Driver approved.'; render(); }
+function approveDriver(id){ if (!uById(id).idVerified){ S.msg = 'Verify this driver\'s ID first. They can upload it in Account.'; return render(); } uById(id).driverStatus = 'approved'; log('Admin approved driver ' + uById(id).name); S.msg = 'Driver approved.'; render(); }
 function approveAsk(id){ const u = uById(id); u.rateTown = u.askTown; u.rateUp = u.askUp; u.askStatus = 'approved'; log('Admin approved rates for ' + u.name); S.msg = 'Rates approved.'; render(); }
 function counterAsk(id){
   const t = +document.getElementById('ct-' + id).value, p = +document.getElementById('cu-' + id).value;
@@ -1766,7 +1760,7 @@ function usersView(){
     ${S.users.map(u => `<tr><td style="padding:12px 8px;border-bottom:1px solid var(--line)"><b>${esc(u.name)}</b><div class="muted">@${esc(u.username)}</div></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)"><a href="tel:+${u.phone}" style="color:var(--green)">+${u.phone}</a></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.roles.map(r => LABEL[r]).join(', ')}</td>
-      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.idVerified ? '<span class="tag">Verified</span>' : '<span class="tag bad">Missing</span>'}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.idVerified ? '<span class="tag">Verified</span>' : (S.idSubs.some(x => x.userId === u.id && x.status === 'pending') ? '<span class="tag warn">Pending</span>' : '<span class="tag bad">Missing</span>')}</td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.permit && u.permit.ok ? (permitValid(u) ? '<span class="tag">To ' + u.permit.expiry + '</span>' : '<span class="tag bad">Expired</span>') : '<span class="muted">None</span>'}</td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.driverStatus || '-'}</td><td style="padding:12px 8px;border-bottom:1px solid var(--line);white-space:nowrap"><button class="btn ghost sm" onclick="resetPassword('${u.id}')">Reset password</button> ${u.id === S.me ? '' : `<button class="btn ghost sm" onclick="toggleAdmin('${u.id}')">${u.roles.includes('admin') ? 'Remove admin' : 'Make admin'}</button>`}</td></tr>`).join('')}
   </table></div>`;
@@ -1795,20 +1789,7 @@ function profileView(){
   const u = me();
   return `<h2>${esc(u.name)}</h2><p class="muted">@${esc(u.username)} · +${u.phone} · ${esc(u.city || '')}${u.joined ? ' · Joined ' + u.joined : ''}</p>
     <div class="split" style="margin-top:18px"><div>
-      <div class="card"><h3>ID verification</h3>
-        ${u.idVerified ? `<div class="line"><span>${esc(u.idType)}</span><span class="tag">Verified</span></div>` :
-          `<form onsubmit="submitId(event)">
-            <label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select>
-            <label>ID number</label><input name="idNumber" required>
-            <button class="btn dark block">Submit ID</button></form>`}
-      </div>
-      <div class="card"><h3>Driving permit</h3>
-        ${u.permit && u.permit.ok ? `<div class="line"><span>Valid until</span><span class="tag ${permitValid(u) ? '' : 'bad'}">${fmtDate(u.permit.expiry)}${permitValid(u) ? '' : ' (expired)'}</span></div>` : ''}
-        <form onsubmit="submitPermit(event)">
-          <label>Permit expiry date</label><input name="expiry" type="date" required>
-          <button class="btn ghost block">Save permit</button></form>
-        <p class="hint" style="margin:10px 0 0">Needed only for self-drive.</p>
-      </div></div><div>
+      ${docsCards(u)}</div><div>
       <div class="card"><h3>Roles</h3><p class="muted" style="margin-bottom:12px">One account, several roles.</p>
         <div class="row">
         ${!hasRole('owner') ? `<button class="btn dark sm" onclick="addRole('owner')">List my car</button>` : ''}
@@ -1891,6 +1872,108 @@ async function uploadPhoto(blob){
   return SB_URL + '/storage/v1/object/public/car-photos/' + path;
 }
 
+
+/* ---- ID and permit documents (private storage, admin approval) ---- */
+let docBusy = false;
+function uploadDoc(file){
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type) || file.size > 15e6) return rej(new Error('Please choose a photo (JPG or PNG) under 15 MB.'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(async b => {
+        if (!b) return rej(new Error('That photo could not be read. Try another.'));
+        const path = sess.user.id + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        try { await sbFetch('/storage/v1/object/ids/' + path, {method:'POST', headers:{'Content-Type':'image/jpeg', 'x-upsert':'false'}, body:b}); res(path); }
+        catch(err){ rej(err); }
+      }, 'image/jpeg', .85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That photo could not be read. Try another.')); };
+    img.src = url;
+  });
+}
+async function submitDocs(e, kind){
+  e.preventDefault(); if (docBusy) return false;
+  const f = e.target, btn = f.querySelector('button'), label = btn.textContent;
+  if (kind === 'permit' && f.expiry.value < TODAY){ toast('That permit has expired. Please enter a future expiry date.', true); return false; }
+  docBusy = true; btn.disabled = true; btn.textContent = 'Uploading...';
+  try {
+    const row = {user_id:sess.user.id};
+    if (kind === 'id'){
+      row.id_type = f.idType.value; row.id_number = f.idNumber.value.trim();
+      row.front_path = await uploadDoc(f.front.files[0]);
+      if (f.back.files[0]) row.back_path = await uploadDoc(f.back.files[0]);
+    } else {
+      row.permit_expiry = f.expiry.value; row.permit_path = await uploadDoc(f.permit.files[0]);
+    }
+    const r = await sbPost('id_submissions', row);
+    S.idSubs.unshift(fromSub(r[0])); docBusy = false;
+    S.msg = 'Sent for review. We usually check within 24 hours.'; render();
+  } catch(err){
+    console.error(err); docBusy = false; btn.disabled = false; btn.textContent = label;
+    toast(err.code === '23505' ? 'You already have documents waiting for review.'
+      : err.code === 'P0001' ? err.message
+      : err.status === 404 || err.code === 'PGRST205' ? 'ID uploads are not switched on yet. Please contact support.'
+      : err.status ? 'We could not send that. Please try again.' : (err.message || 'We could not reach the server. Check your connection and try again.'), true);
+  }
+  return false;
+}
+function docsCards(u){
+  const mine = S.idSubs.filter(x => x.userId === u.id), pend = mine.find(x => x.status === 'pending'), last = mine[0];
+  const bad = kind => last && last.status === 'rejected' && (kind === 'id' ? last.front : last.permit) ? `<div class="notice" style="margin-bottom:12px">Not approved: ${esc(last.reason || 'Please send clearer photos.')}</div>` : '';
+  const waiting = `<div class="line"><span>Documents sent</span><span class="tag warn">Under review</span></div><p class="hint" style="margin:10px 0 0">We usually check within 24 hours. You will get a notification.</p>`;
+  const privacy = `<p class="hint" style="margin:10px 0 0">Photos are stored privately. Only you and DriveShare admins can see them.</p>`;
+  const idBody = u.idVerified ? `<div class="line"><span>${esc(u.idType || 'ID')}</span><span class="tag">Verified</span></div>`
+    : pend ? waiting
+    : `${bad('id')}<form onsubmit="return submitDocs(event, 'id')">
+        <label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select>
+        <label>ID number</label><input name="idNumber" required autocomplete="off">
+        <label>Photo of the front</label><input name="front" type="file" accept="image/*" required>
+        <label>Photo of the back (if it has one)</label><input name="back" type="file" accept="image/*">
+        <button class="btn dark block" style="margin-top:12px">Send for review</button></form>${privacy}`;
+  const permitBody = permitValid(u) ? `<div class="line"><span>Valid until</span><span class="tag">${fmtDate(u.permit.expiry)}</span></div>`
+    : pend ? waiting
+    : `${u.permit && u.permit.ok ? `<div class="line"><span>Your permit</span><span class="tag bad">Expired ${fmtDate(u.permit.expiry)}</span></div>` : ''}${bad('permit')}<form onsubmit="return submitDocs(event, 'permit')">
+        <label>Permit expiry date</label><input name="expiry" type="date" min="${TODAY}" required>
+        <label>Photo of the permit</label><input name="permit" type="file" accept="image/*" required>
+        <button class="btn ghost block" style="margin-top:12px">Send for review</button></form><p class="hint" style="margin:10px 0 0">Needed only for self-drive.</p>`;
+  return `<div class="card"><h3>ID verification</h3>${idBody}</div><div class="card"><h3>Driving permit</h3>${permitBody}</div>`;
+}
+async function viewDocs(id){
+  const x = S.idSubs.find(y => y.id === id); if (!x) return;
+  S.docView = {id, loading:true, items:[]}; render();
+  try {
+    const items = [];
+    for (const [lab, path] of [['ID front', x.front], ['ID back', x.back], ['Driving permit', x.permit]]){
+      if (!path) continue;
+      const j = await sbFetch('/storage/v1/object/sign/ids/' + path, {method:'POST', body:JSON.stringify({expiresIn:300})});
+      const u = j.signedURL || j.signedUrl || '';
+      items.push({lab, url:SB_URL + (u.startsWith('/storage/v1') ? '' : '/storage/v1') + u});
+    }
+    S.docView = {id, loading:false, items};
+  } catch(err){ console.error(err); S.docView = null; toast('Could not open those photos. Please try again.', true); }
+  render();
+}
+function closeDocs(){ S.docView = null; render(); }
+function renderDocs(){
+  const d = S.docView; if (!d) return '';
+  const x = S.idSubs.find(y => y.id === d.id), w = x ? uById(x.userId) : {name:''};
+  return `<div class="modal-overlay" onclick="if(event.target===this)closeDocs()"><div class="modal" role="dialog" aria-modal="true" aria-label="Documents">
+    <h2>${esc(w.name)}</h2><p class="muted" style="margin-bottom:12px">${x && x.front ? esc(x.idType) + ' · ' + esc(x.idNumber) : ''}${x && x.permit ? ' Permit to ' + esc(x.permitExpiry) : ''}</p>
+    ${d.loading ? '<p class="muted">Loading photos...</p>' : d.items.map(i => `<div style="margin-bottom:14px"><div class="muted" style="font-size:12px;margin-bottom:4px">${i.lab}</div><a href="${esc(i.url)}" target="_blank" rel="noopener"><img src="${esc(i.url)}" alt="${i.lab}" style="width:100%;border-radius:12px;border:1px solid var(--line)"></a></div>`).join('')}
+    <button class="btn dark block" onclick="closeDocs()">Close</button></div></div>`;
+}
+async function reviewDocs(id, ok){
+  const why = ((document.getElementById('rj-' + id) || {}).value || '').trim();
+  if (!ok && !why){ S.msg = 'Type a reason first, so the person knows what to fix.'; return render(); }
+  try { await sbRpc('review_id', {sub_id:id, approve:ok, why:why || null}); await loadAll(); S.msg = ok ? 'Approved.' : 'Rejected. They can see your reason.'; }
+  catch(err){ console.error(err); toast(err.code === 'P0001' || err.status === 400 ? (err.message || 'Could not save that.') : 'Could not save that. Please try again.', true); }
+  render();
+}
+
 /* ---- rows <-> app objects ---- */
 const rest = (o, skip) => { const d = {}; Object.keys(o).forEach(k => { if (!skip.includes(k) && k[0] !== '_') d[k] = o[k]; }); return d; };
 const PCOLS = ['id','username','roles','idVerified','driverStatus','askStatus','rateTown','rateUp','askTown','askUp','counterTown','counterUp','mustChange','joined','locked','password','pwHash','pwSalt'];
@@ -1907,18 +1990,20 @@ const fromBooking = r => Object.assign({}, r.data, {id:r.id, ref:r.ref, carId:r.
   status:r.status, total:r.total, paid:r.paid, refundDue:r.refund_due});
 const toBooking = b => ({car_id:b.carId, hirer_id:b.hirerId, driver_id:b.driverId || null, start_date:b.start, end_date:b.end, status:b.status, total:b.total || 0,
   paid:b.paid || 0, refund_due:b.refundDue == null ? null : b.refundDue, data:rest(b, BCOLS)});
+const fromSub = r => ({id:r.id, userId:r.user_id, idType:r.id_type, idNumber:r.id_number, front:r.front_path, back:r.back_path, permit:r.permit_path, permitExpiry:r.permit_expiry, status:r.status, reason:r.reason, at:r.created_at});
 const fromSupport = r => ({id:r.id, userId:r.user_id, wanted:r.wanted, status:r.status});
 const toSupport = x => ({user_id:x.userId, wanted:x.wanted, status:x.status});
 const fromNote = r => ({id:r.id, uid:r.user_id, text:r.text, tab:r.tab, unread:r.unread, time:new Date(r.created_at).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})});
 
 /* ---- load everything this person is allowed to see ---- */
 async function loadAll(){
-  const [pr, cs, bk, nt, st, sp, bz] = await Promise.all([
+  const [pr, cs, bk, nt, st, sp, bz, ids] = await Promise.all([
     sbGet('profiles?select=*'), sbGet('cars?select=*&order=created_at.desc'), sbGet('bookings?select=*&order=created_at.desc'),
     sbGet('notifications?select=*&order=created_at.desc&limit=60'), sbGet('settings?select=data&id=eq.1'),
-    sbGet('support_requests?select=*&order=created_at.desc'), sbRpc('busy_ranges')]);
+    sbGet('support_requests?select=*&order=created_at.desc'), sbRpc('busy_ranges'),
+    sbGet('id_submissions?select=*&order=created_at.desc').catch(() => [])]);
   S.users = pr.map(fromProfile); S.cars = cs.map(fromCar); S.bookings = bk.map(fromBooking);
-  S.notifications = nt.map(fromNote); S.support = sp.map(fromSupport); S.busy = bz || [];
+  S.idSubs = (ids || []).map(fromSub); S.notifications = nt.map(fromNote); S.support = sp.map(fromSupport); S.busy = bz || [];
   if (st[0] && st[0].data) S.settings = st[0].data;
   const mine = S.users.find(u => u.id === sess.user.id);
   S.log = [];
@@ -1933,7 +2018,7 @@ async function loadAll(){
   SNAP.notes = {}; S.notifications.forEach(n => SNAP.notes[n.id] = n.unread);
   SNAP.settings = JSON.stringify(S.settings);
 }
-const dataSig = () => JSON.stringify([S.users, S.cars, S.bookings, S.notifications, S.busy, S.support, S.settings]);
+const dataSig = () => JSON.stringify([S.users, S.cars, S.bookings, S.notifications, S.busy, S.support, S.settings, S.idSubs]);
 
 /* ---- save: every change made on screen is sent to the database ---- */
 function saveData(){
@@ -2018,7 +2103,7 @@ async function enter(tab, msg){
 function doLogout(){
   sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){}
   clearInterval(pollTimer); clearTimeout(syncTimer);
-  S.me = null; S.users = []; S.cars = []; S.bookings = []; S.support = []; S.notifications = []; S.log = []; S.busy = [];
+  S.me = null; S.idSubs = []; S.docView = null; S.users = []; S.cars = []; S.bookings = []; S.support = []; S.notifications = []; S.log = []; S.busy = [];
   S.page = 'home'; S.anim = true; closeMenus(); render();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
