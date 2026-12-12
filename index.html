@@ -338,6 +338,47 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .bottom{overflow-x:auto}
 .nvlist.scroll{overflow-y:auto;max-height:calc(100vh - 190px)}
 .sec-h{margin:30px 0 12px;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+
+/* ---- mobile bottom bar (v2) ---- */
+.bottom{left:0;right:0;bottom:0;gap:0;border-radius:22px 22px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));overflow:visible;justify-content:space-around;background:var(--side);border-top:1px solid rgba(255,255,255,.08);box-shadow:0 -10px 30px rgba(0,0,0,.28)}
+.bn{flex:1 1 0;min-width:0;max-width:96px;position:relative;gap:4px;padding:8px 2px 7px;border-radius:16px;color:#a99f9b;font-size:10.5px;font-weight:500;letter-spacing:.01em;-webkit-tap-highlight-color:transparent}
+.bn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
+.bn .ic{width:22px;height:22px}
+.bn.on{background:rgba(255,93,0,.16);color:#fff}
+.bn.on .ic{color:var(--green)}
+.bn.on span{font-weight:600}
+.bn .bdg{top:3px;left:calc(50% + 5px);background:var(--green);box-shadow:0 0 0 2px var(--side)}
+.bn .mdot{position:absolute;top:7px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--side)}
+.bn .mdot[hidden]{display:none}
+.content{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+@media(max-width:899px){.content{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}}
+.more-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:34;opacity:0;pointer-events:none;transition:opacity .2s}
+.more-sheet{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:35;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh-4);padding:8px;display:grid;gap:2px;transform:translateY(14px) scale(.98);opacity:0;pointer-events:none;transition:opacity .18s,transform .22s var(--ease)}
+.more-open .more-scrim{opacity:1;pointer-events:auto}
+.more-open .more-sheet{opacity:1;transform:none;pointer-events:auto}
+.more-item{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;background:none;border-radius:14px;font:inherit;font-size:15px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer;position:relative}
+.more-item:active,.more-item.on{background:var(--soft)}
+.more-item .ic{width:20px;height:20px;color:var(--muted)}
+.more-item.on .ic{color:var(--green)}
+.more-item .bdg{margin-left:auto;margin-right:4px}
+@media(min-width:900px){.more-scrim,.more-sheet{display:none}}
+/* ---- small phones ---- */
+@media(max-width:520px){
+  .topbar{gap:8px}
+  .card{border-radius:18px}
+  h1{font-size:25px}
+  input,select,textarea{font-size:16px} /* stops iPhone zooming into fields */
+  .btn{min-height:46px}
+}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.chip{display:inline-flex;margin:0;cursor:pointer;position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{padding:8px 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:500;background:var(--card);color:var(--ink);transition:background .15s,border-color .15s}
+.chip input:checked + span{background:rgba(255,93,0,.12);border-color:var(--green)}
+.chip input:focus-visible + span{outline:2px solid var(--green);outline-offset:2px}
+.plate{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:12.5px;letter-spacing:.06em;padding:3px 9px;border-radius:7px;background:#FFD84D;color:#1A1616;border:1px solid rgba(0,0,0,.25)}
+textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);color:var(--ink);resize:vertical}
 </style>
 </head>
 <body>
@@ -390,6 +431,7 @@ const TABS = {
 
 /* ============ ICONS ============ */
 const P = {
+  more:'<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
   home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   trips:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16"/>',
@@ -557,6 +599,7 @@ function stepperFor(b){
   }).join('')}</div>`;
 }
 
+const carSpecs = c => [c.year, c.colour, c.fuel, c.cc ? c.cc + 'cc' : ''].filter(Boolean).map(esc).join(' · ');
 const carPic = c => c.photos && c.photos.length ? `<img src="${esc(c.photos[0])}" alt="${esc(c.make)}" loading="lazy">` : carIcon(c.type);
 function gallery(c){
   if (!c.photos || !c.photos.length) return '';
@@ -786,7 +829,8 @@ function toggleTheme(){
 }
 function toggleBell(){ S.bellOpen = !S.bellOpen; S.acctOpen = false; render(); }
 function toggleAcct(){ S.acctOpen = !S.acctOpen; S.bellOpen = false; render(); }
-function closeMenus(){ S.bellOpen = false; S.acctOpen = false; }
+function closeMenus(){ S.bellOpen = false; S.acctOpen = false; const sh = document.getElementById('app'); if (sh) sh.classList.remove('more-open'); }
+function toggleMore(){ const sh = document.getElementById('app'); if (sh) sh.classList.toggle('more-open'); }
 function notify(){} // notifications are now created by the database
 const myNotes = () => S.notifications.filter(n => !n.uid || n.uid === S.me);
 function goNotif(id){
@@ -899,6 +943,7 @@ function buildShell(){
         <div class="content" id="content"></div>
       </div>
     </div>
+    <div class="more-scrim" onclick="closeMenus()"></div><div class="more-sheet" id="moresheet"></div>
     <nav class="bottom" id="bnav"></nav>`;
   requestAnimationFrame(() => requestAnimationFrame(() => { const s = document.getElementById('side'); if (s) s.classList.add('ready'); }));
 }
@@ -906,7 +951,11 @@ function fillNav(){
   const tabs = curTabs();
   document.getElementById('nvlist').innerHTML = `<div class="nvpill" id="pill"></div>` +
     tabs.map(([k, l, ic]) => `<button class="nv" title="${l}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('');
-  document.getElementById('bnav').innerHTML = tabs.map(([k, l, ic]) => `<button class="bn" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('');
+  const MAXB = 5, showMore = tabs.length > MAXB, main = showMore ? tabs.slice(0, MAXB - 1) : tabs, rest = showMore ? tabs.slice(MAXB - 1) : [];
+  document.getElementById('bnav').innerHTML = main.map(([k, l, ic]) => `<button class="bn" data-k="${k}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('') +
+    (showMore ? `<button class="bn" id="bnMore" onclick="toggleMore()" aria-label="More">${icon('more')}<span>More</span><i class="mdot" id="moreDot" hidden></i></button>` : '');
+  document.getElementById('moresheet').innerHTML = rest.map(([k, l, ic]) => `<button class="more-item" data-k="${k}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('');
+  window._moreKeys = rest.map(t => t[0]);
   const r = document.getElementById('roles'); r.innerHTML = ''; r.style.display = 'none';
   document.getElementById('nvlist').classList.toggle('scroll', tabs.length > 8);
 }
@@ -943,11 +992,14 @@ function syncNav(pop){
   const tabs = curTabs(), key = S.tab === 'car' ? 'browse' : S.tab === 'listCar' ? 'cars' : S.tab;
   const idx = Math.max(0, tabs.findIndex(t => t[0] === key));
   document.querySelectorAll('#nvlist .nv').forEach((b, i) => b.classList.toggle('on', i === idx));
-  document.querySelectorAll('#bnav .bn').forEach((b, i) => b.classList.toggle('on', i === idx));
+  document.querySelectorAll('#bnav .bn[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === key));
+  document.querySelectorAll('#moresheet .more-item').forEach(b => b.classList.toggle('on', b.dataset.k === key));
+  const mb = document.getElementById('bnMore'); if (mb) mb.classList.toggle('on', (window._moreKeys || []).includes(key));
   document.querySelectorAll('#roles button').forEach(b => b.classList.toggle('on', b.dataset.r === S.role));
   const pill = document.getElementById('pill'); if (pill) pill.style.transform = 'translateY(' + (idx * 66) + 'px)';
   document.getElementById('crumb').textContent = (TAB_ROLE[tabs[idx][0]] ? LABEL[TAB_ROLE[tabs[idx][0]]] + ' · ' : '') + tabs[idx][1];
   document.querySelectorAll('.bdg').forEach(b => { const n = badgeFor(b.dataset.k); b.textContent = n || ''; b.hidden = !n; });
+  const md = document.getElementById('moreDot'); if (md) md.hidden = !(window._moreKeys || []).some(k => badgeFor(k));
   document.getElementById('mename').textContent = me().name;
   document.getElementById('meuser').textContent = '@' + me().username;
   fillTopMenus();
@@ -990,7 +1042,7 @@ function _render(){
     if (shellUser !== S.me || !document.getElementById('content')){ buildShell(); shellUser = S.me; shellRole = null; }
     const sig = tabs.map(t => t[0] + t[1]).join('|'); if (shellRole !== sig){ fillNav(); shellRole = sig; }
     syncNav(pop);
-    const idWarn = (!me().idVerified && me().roles.includes('hirer') && !me().roles.includes('admin')) ? `<div class="notice">Your ID is not verified yet — you can't book cars until it is. <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
+    const idWarn = (!me().idVerified && !me().roles.includes('admin')) ? `<div class="notice">${me().roles.includes('driver') && !me().roles.includes('hirer') && !me().roles.includes('owner') ? 'Add your ID so we can verify you as a driver.' : me().roles.includes('owner') && !me().roles.includes('hirer') ? 'Add your ID to build trust with hirers. You can still list cars without it.' : 'Your ID is not verified yet. You cannot book cars until it is.'} <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
     const pwWarn = me().mustChange ? `<div class="notice">Please choose a new password. <button class="link" onclick="navTo('profile')">Change it in Account</button></div>` : '';
     const c = document.getElementById('content');
     c.className = 'content' + (anim ? ' anim' : '');
@@ -1155,7 +1207,7 @@ function authView(){
 /* ============ DASHBOARDS ============ */
 function attention(u){
   const a = [], car = b => cById(b.carId) || {};
-  if (!u.idVerified && u.roles.includes('hirer') && !u.roles.includes('admin')) a.push(['Add your ID', 'Needed before you can book a car. You can list a car without it.', 'profile', 'Add ID']);
+  if (!u.idVerified && !u.roles.includes('admin')) a.push(['Add your ID', 'Needed to book a car or drive. Owners can list without it.', 'profile', 'Add ID']);
   S.bookings.filter(b => b.hirerId === u.id && b.status === 'accepted').forEach(b => a.push(['Pay for ' + esc(car(b).make), 'The owner accepted. Pay to confirm your trip.', 'trips', 'Pay now']));
   S.bookings.filter(b => car(b).ownerId === u.id && b.status === 'requested').forEach(b => a.push(['Reply to ' + esc((uById(b.hirerId) || {}).name), esc(car(b).make) + ' · ' + fmtDate(b.start) + ' to ' + fmtDate(b.end), 'requests', 'Review']));
   S.cars.filter(c => c.ownerId === u.id && c.status === 'changes').forEach(c => a.push(['Update ' + esc(c.make), esc(c.note || 'Our team asked for changes.'), 'cars', 'Fix it']));
@@ -1294,7 +1346,7 @@ function pendingDriverCard(u){
 }
 function approvalsBlock(){
   const items = [];
-  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}<div class="row" style="margin-top:8px;gap:6px">${(c.photos || []).length ? c.photos.map(p => `<img src="${esc(p)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:8px">`).join('') : '<span class="tag warn">No photos</span>'}</div>`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button><button class="btn ghost sm" onclick="rejectCar('${c.id}')">Request changes</button>`)));
+  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}<div style="margin-top:6px"><span class="plate">${esc(c.plate || 'No plate')}</span>${c.logbookNo ? ' · Logbook ' + esc(c.logbookNo) : ''}${c.insExpiry ? ' · Insurance to ' + esc(c.insExpiry) : ''}${carSpecs(c) ? ' · ' + carSpecs(c) : ''}</div><div class="row" style="margin-top:8px;gap:6px">${(c.photos || []).length ? c.photos.map(p => `<img src="${esc(p)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:8px">`).join('') : '<span class="tag warn">No photos</span>'}</div>`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button><button class="btn ghost sm" onclick="rejectCar('${c.id}')">Request changes</button>`)));
   S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + esc(u.name), `@${esc(u.username)} · ${esc(u.city)}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
   S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + esc(u.name), `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
     `<button class="btn sm" onclick="approveAsk('${u.id}')">Approve ask</button>
@@ -1354,7 +1406,7 @@ function carView(){
   const half = Math.ceil(q.total * S.settings.minPayPct / 100);
   return `<button class="link" onclick="navTo('browse')">← Back to cars</button>
     <div class="row" style="margin-top:12px;gap:16px"><div class="cimg" style="width:96px;height:96px;margin:0;flex:0 0 auto">${carPic(c)}</div>
-      <div style="flex:1;min-width:0"><h2>${esc(c.make)}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${esc(c.city)}</span>${stars(c.rating)}</div>
+      <div style="flex:1;min-width:0"><h2>${esc(c.make)}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${esc(c.city)}</span>${stars(c.rating)}</div>${carSpecs(c) ? `<div class="muted" style="margin-top:4px;font-size:13px">${carSpecs(c)}</div>` : ''}${(c.features || []).length ? `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${c.features.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}${c.pickup ? `<div class="muted" style="margin-top:8px;font-size:13px">Pickup: ${esc(c.pickup)}</div>` : ''}${c.about ? `<p class="muted" style="margin-top:8px">${esc(c.about)}</p>` : ''}
         <div class="row" style="gap:6px;margin-top:8px">${c.insured ? `<span class="trust">${icon('shield')} Insured</span>` : '<span class="tag warn">Not insured</span>'}${c.fleet ? '<span class="trust info">DriveShare fleet</span>' : ''}</div>
       </div></div>
     ${gallery(c)}${trustStrip}
@@ -1498,7 +1550,7 @@ function carsView(){
   return `<h2>My cars</h2><p class="muted" style="margin:4px 0 0">${carSummary(mine)}</p><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carPic(c)}</div>
       <div class="row between"><b>${esc(c.make)}</b>${carStatusTag(c)}</div>
       <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
-      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p>${carExtras(c)}<label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'Add your first car. It takes about 3 minutes.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
+      ${c.plate ? `<div style="margin-top:6px"><span class="plate">${esc(c.plate)}</span></div>` : ''}<p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p>${carExtras(c)}<label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'Add your first car. It takes about 3 minutes.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
     <div class="card" id="addCarForm" style="max-width:580px"><h3>List a car</h3>
       <form onsubmit="addCar(event)">
         <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
@@ -1510,7 +1562,21 @@ function carsView(){
         </div>
         <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
         <label>Photos (up to 4, optional)</label><input name="photos" type="file" accept="image/*" multiple>
-        <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
+        <label>Number plate</label><input name="plate" required maxlength="10" placeholder="e.g. UBA 123X" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
+        <div class="two">
+          <div><label>Year (optional)</label><input name="year" type="number" min="1990" max="2030" placeholder="e.g. 2015"></div>
+          <div><label>Colour (optional)</label><input name="colour" maxlength="20" placeholder="e.g. Silver"></div>
+          <div><label>Fuel (optional)</label><select name="fuel"><option value="">Not sure</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Electric</option></select></div>
+          <div><label>Engine size, cc (optional)</label><input name="cc" type="number" min="600" max="8000" placeholder="e.g. 1500"></div>
+        </div>
+        <label>Pickup area (optional)</label><input name="pickup" maxlength="60" placeholder="e.g. Ntinda, near the shopping centre">
+        <label>Features (optional)</label>
+        <div class="chips">
+          ${['Air conditioning','Bluetooth','USB charging','GPS','Child seat','Roof rack','Spare tyre','Tinted windows'].map(x => `<label class="chip"><input type="checkbox" name="feat" value="${x}"><span>${x}</span></label>`).join('')}
+        </div>
+        <label>About the car (optional)</label><textarea name="about" rows="3" maxlength="400" placeholder="Anything a hirer should know: condition, rules, fuel policy"></textarea>
+        <label>Logbook number (optional)</label><input name="logbookNo" maxlength="30" placeholder="Helps us verify faster">
+        <label>Insurance expiry (optional)</label><input name="insExpiry" type="date">
         <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
         <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
         <label class="check"><input type="checkbox" name="upOk"> Allowed upcountry</label>
@@ -1532,7 +1598,21 @@ function listCarView(){
         </div>
         <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
         <label>Photos (up to 4, optional)</label><input name="photos" type="file" accept="image/*" multiple>
-        <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
+        <label>Number plate</label><input name="plate" required maxlength="10" placeholder="e.g. UBA 123X" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
+        <div class="two">
+          <div><label>Year (optional)</label><input name="year" type="number" min="1990" max="2030" placeholder="e.g. 2015"></div>
+          <div><label>Colour (optional)</label><input name="colour" maxlength="20" placeholder="e.g. Silver"></div>
+          <div><label>Fuel (optional)</label><select name="fuel"><option value="">Not sure</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Electric</option></select></div>
+          <div><label>Engine size, cc (optional)</label><input name="cc" type="number" min="600" max="8000" placeholder="e.g. 1500"></div>
+        </div>
+        <label>Pickup area (optional)</label><input name="pickup" maxlength="60" placeholder="e.g. Ntinda, near the shopping centre">
+        <label>Features (optional)</label>
+        <div class="chips">
+          ${['Air conditioning','Bluetooth','USB charging','GPS','Child seat','Roof rack','Spare tyre','Tinted windows'].map(x => `<label class="chip"><input type="checkbox" name="feat" value="${x}"><span>${x}</span></label>`).join('')}
+        </div>
+        <label>About the car (optional)</label><textarea name="about" rows="3" maxlength="400" placeholder="Anything a hirer should know: condition, rules, fuel policy"></textarea>
+        <label>Logbook number (optional)</label><input name="logbookNo" maxlength="30" placeholder="Helps us verify faster">
+        <label>Insurance expiry (optional)</label><input name="insExpiry" type="date">
         <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
         <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
         <label class="check"><input type="checkbox" name="upOk"> Allowed upcountry</label>
@@ -1544,7 +1624,12 @@ async function addCar(e){
   e.preventDefault(); const f = e.target, u = me();
   let photos = [];
   try { photos = await readPhotos(f.photos.files); } catch(err){ S.msg = 'Please choose JPG or PNG images under 15 MB.'; return render(); }
-  S.cars.push({id:'c' + (++S.seq), ownerId:u.id, ownerName:u.name, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
+  const plate = f.plate.value.toUpperCase().replace(/\s+/g, ' ').trim();
+  if (!/^[A-Z0-9][A-Z0-9 -]{3,9}$/.test(plate)){ S.msg = 'Please enter a valid number plate, for example UBA 123X.'; return render(); }
+  if (S.cars.some(x => (x.plate || '').replace(/\s/g, '') === plate.replace(/\s/g, ''))){ S.msg = 'A car with that number plate is already listed. Contact support if it is yours.'; return render(); }
+  const feats = Array.from(f.querySelectorAll('input[name=feat]:checked')).map(x => x.value);
+  S.cars.push({id:'c' + (++S.seq), ownerId:u.id, ownerName:u.name, plate, year:f.year.value ? +f.year.value : null, colour:f.colour.value.trim(), fuel:f.fuel.value, cc:f.cc.value ? +f.cc.value : null,
+    pickup:f.pickup.value.trim(), features:feats, about:f.about.value.trim(), logbookNo:f.logbookNo.value.trim(), insExpiry:f.insExpiry.value || '', make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
     seats:+f.seats.value, city:f.city.value, daily:+f.daily.value, driverOk:f.driverOk.checked, upOk:f.upOk.checked,
     insured:f.insured.checked, status:'pending', rating:{score:0, count:0}, photos});
   if (!u.roles.includes('owner')) u.ownerApplied = 'pending';
