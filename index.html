@@ -442,7 +442,7 @@ const isDark = () => document.documentElement.getAttribute('data-theme') === 'da
 /* ============ HELPERS ============ */
 const uById = id => S.users.find(u => u.id === id) || (() => { const c = S.cars.find(x => x.ownerId === id); return {id, name:(c && c.ownerName) || 'DriveShare member', username:'', phone:'', roles:[], city:'', idVerified:true, permit:{ok:false, expiry:''}, rating:{score:0, count:0}}; })();
 const cById = id => S.cars.find(c => c.id === id);
-const me = () => uById(S.me);
+const me = () => S.me ? uById(S.me) : null;
 const hasRole = r => !!me() && me().roles.includes(r);
 const firstName = () => me().name.split(' ')[0];
 const initials = n => esc(n.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase());
@@ -690,6 +690,7 @@ async function login(e){
     setSession(r); await enter();
   } catch(err){
     console.error(err);
+    if (err.profileMissing){ doLogout(); toast('Please contact support. Your account is missing its profile.', true); return false; }
     toast(err.status === 400 ? 'Invalid username or password.' : 'We could not reach the server. Check your connection and try again.', true);
   }
   return false;
@@ -727,6 +728,7 @@ async function signup(e){
     log(name + ' joined DriveShare'); saveData();
   } catch(err){
     console.error(err);
+    if (err.profileMissing){ doLogout(); toast('Please contact support. Your account was created without a profile.', true); return false; }
     toast(err.status === 422 || err.status === 409 ? 'That username is taken. Choose another.'
       : err.status ? 'We could not create your account. Please check your details and try again.'
       : 'We could not reach the server. Check your connection and try again.', true);
@@ -1929,7 +1931,7 @@ function startPolling(){ clearInterval(pollTimer); pollTimer = setInterval(poll,
 /* ---- sessions ---- */
 async function enter(tab, msg){
   await loadAll();
-  if (!me()) throw new Error('Profile missing');
+  if (!S.users.some(u => u.id === sess.user.id)){ const e = new Error('Profile missing'); e.profileMissing = true; throw e; }
   S.me = sess.user.id; S.role = null; S.tab = tab || 'home'; S.page = 'home'; S.anim = true; S.pop = true;
   if (msg) S.msg = msg;
   closeMenus(); startPolling(); render();
@@ -1946,7 +1948,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
   if (sess){
     try { await ensureFresh(); await enter(); return; }
     catch(err){
-      if (err.status === 400 || err.status === 401 || err.status === 403){ sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){} }
+      if (err.profileMissing){ sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){} S.msg = 'Please contact support. Your account is missing its profile.'; }
+      else if (err.status === 400 || err.status === 401 || err.status === 403){ sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){} }
       else { console.error(err); }
     }
   }
