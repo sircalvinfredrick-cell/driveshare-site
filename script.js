@@ -12,6 +12,7 @@ var FORM_ENDPOINT = "";
 /* ---------- Header shadow on scroll ---------- */
 (function () {
   var header = document.getElementById("siteHeader");
+  if(!header) return;
   function onScroll() { header.classList.toggle("scrolled", window.scrollY > 8); }
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
@@ -36,16 +37,19 @@ var FORM_ENDPOINT = "";
 })();
 
 /* ---------- Footer WhatsApp link ---------- */
-document.getElementById("footWa").href = "https://wa.me/" + WHATSAPP_NUMBER;
+var footWa = document.getElementById("footWa");
+if(footWa) footWa.href = "https://wa.me/" + WHATSAPP_NUMBER;
 
 /* ---------- Waitlist form ---------- */
 (function () {
+  var form = document.getElementById("waitlist");
+  if(!form) return; 
+
   var role = "owner";
   var btnOwner = document.getElementById("btnOwner");
   var btnHirer = document.getElementById("btnHirer");
   var ownerFields = document.getElementById("ownerFields");
   var hirerFields = document.getElementById("hirerFields");
-  var form = document.getElementById("waitlist");
   var err = document.getElementById("err");
 
   function setRole(next) {
@@ -57,8 +61,10 @@ document.getElementById("footWa").href = "https://wa.me/" + WHATSAPP_NUMBER;
     hirerFields.hidden = isOwner;
     err.hidden = true;
   }
-  btnOwner.addEventListener("click", function () { setRole("owner"); });
-  btnHirer.addEventListener("click", function () { setRole("hirer"); });
+  if (btnOwner && btnHirer) {
+    btnOwner.addEventListener("click", function () { setRole("owner"); });
+    btnHirer.addEventListener("click", function () { setRole("hirer"); });
+  }
 
   function val(id) { return document.getElementById(id).value.trim(); }
 
