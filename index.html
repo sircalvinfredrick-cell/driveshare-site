@@ -295,4 +295,1269 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .foot-links{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-bottom:16px;font-size:13px}
 .foot-links button{color:var(--hero-lead);background:none;border:0;font:inherit;cursor:pointer;padding:0}
 .foot-links button:hover{color:#fff}
-.wa-float
+.wa-float{position:fixed;bottom:24px;right:18px;z-index:40;width:54px;height:54px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 12px 24px rgba(37,211,102,.45);border:0;cursor:pointer;transition:transform .2s var(--spring)}
+.wa-float:hover{transform:scale(1.06)}
+.wa-float .ic{width:26px;height:26px}
+@media(max-width:899px){.wa-float{width:48px;height:48px;bottom:18px;right:14px}}
+
+.authbg{min-height:100vh;background:var(--side);background-image:radial-gradient(rgba(255,255,255,.07) 1.5px,transparent 1.5px);background-size:30px 30px;display:grid;place-items:center;padding:24px 16px}
+.authwrap{width:100%;max-width:430px;display:grid;gap:22px;justify-items:center}
+.acard{background:var(--card);border-radius:28px;padding:28px;width:100%;box-shadow:var(--sh-4);animation:pageIn .4s var(--ease) both}
+.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:26px}
+.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:var(--card);border-radius:999px;box-shadow:var(--sh-1);transition:transform .4s var(--glide)}
+.acard[data-mode="signup"] .seg i{transform:translateX(100%)}
+.seg button{position:relative;z-index:1;background:none;border:0;padding:10px;font:inherit;font-weight:600;font-size:13.5px;color:var(--muted);cursor:pointer;transition:color .2s}
+.acard[data-mode="login"] .seg button:first-of-type,.acard[data-mode="signup"] .seg button:last-of-type{color:var(--ink)}
+.acard[data-mode="login"] .p-signup,.acard[data-mode="signup"] .p-login{display:none}
+.p-login,.p-signup{animation:pageIn .3s var(--ease) both}
+.acard h2{font-size:23px}
+.acard .muted{margin-bottom:20px}
+.dots{display:flex;gap:6px;margin-bottom:18px}
+.dots i{height:4px;flex:1;border-radius:4px;background:var(--soft);transition:background .3s}
+.sform[data-step="1"] .dots i:first-child,.sform[data-step="2"] .dots i{background:var(--side)}
+.sform[data-step="1"] .st2,.sform[data-step="2"] .st1{display:none}
+.st1,.st2{animation:pageIn .3s var(--ease) both}
+.demo{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.demo summary{cursor:pointer;font-weight:500;font-size:13.5px;color:var(--green);list-style:none}
+.demo summary::-webkit-details-marker{display:none}
+.demo .row{margin-top:12px}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="portal"></div>
+<script>
+/* ============ CONFIG ============ */
+const TODAY = '2026-12-11';
+const WA = '256704111333';
+const DEPOSIT = 200000;
+const ERR_RE = /^(No account|Usernames need|That |Enter |Add |Self-drive needs|The return|No approved|Fill |Please |Invalid )/;
+const ugx = n => 'UGX ' + Math.round(n).toLocaleString('en-US');
+const CITIES = ['Kampala','Entebbe','Jinja','Mbarara','Gulu','Mbale','Fort Portal','Masaka'];
+const PICKUPS = ['Kololo','Ntinda','Bugolobi','Entebbe Airport','Other'];
+const MONTHS = ['Jul','Aug','Sep','Oct','Nov','Dec'];
+const HIST_HIRER = [180000, 0, 520000, 240000, 0];
+const HIST_OWNER = [330000, 490000, 300000, 590000, 530000];
+const LABEL = {hirer:'Hirer', owner:'Owner', driver:'Driver', admin:'Admin'};
+const STATUS = {
+  requested:'Awaiting owner', admin_review:'Under review', accepted:'Awaiting payment',
+  confirmed:'Confirmed', driver_assigned:'Driver confirmed', active:'On trip',
+  completed:'Completed', declined:'Declined', cancelled:'Cancelled', disputed:'Under investigation'
+};
+const STATUS_HELP = {
+  requested:'Owner usually replies within 2 hours',
+  admin_review:"We'll call you shortly to confirm",
+  accepted:'Pay at least 50% to confirm your trip',
+  confirmed:'All set — see you on pickup day',
+  driver_assigned:'Your driver will contact you before pickup',
+  active:'Enjoy the trip — support is one tap away',
+  completed:'Thanks for choosing DriveShare',
+  declined:'The owner could not take this booking',
+  cancelled:'This booking was cancelled',
+  disputed:"We're looking into this — expect a call"
+};
+const TAGCLS = {requested:'warn', admin_review:'warn', accepted:'warn', declined:'bad', cancelled:'bad', disputed:'bad'};
+const OPEN = ['requested','admin_review','accepted','confirmed','driver_assigned','active'];
+const PAID_STATES = ['confirmed','driver_assigned','active','completed'];
+const TABS = {
+  hirer:[['home','Dashboard','home'],['browse','Find a car','search'],['trips','My trips','trips']],
+  owner:[['home','Dashboard','home'],['cars','My cars','car'],['requests','Requests','inbox'],['earn','Earnings','chart']],
+  driver:[['home','Dashboard','home'],['drive','My trips','trips'],['dearn','Earnings','chart']],
+  admin:[['home','Dashboard','home'],['approve','Approvals','shield'],['bookings','Bookings','cal'],['users','Users','users'],['settings','Settings','sliders']]
+};
+
+/* ============ ICONS ============ */
+const P = {
+  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  trips:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16"/>',
+  car:'<path d="M5 17H3v-4l2-5h14l2 5v4h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/>',
+  inbox:'<path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5l-1 2h-6l-1-2z"/>',
+  chart:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+  shield:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.6 0 4.2 1.6 4.5 4.5"/>',
+  sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/>',
+  chev:'<path d="M15 6l-6 6 6 6"/>',
+  logout:'<path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/>',
+  star:'<path d="M12 3l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 18.1 6.1 21.2l1.2-6.6L2.5 10l6.6-.9z"/>',
+  check:'<path d="M5 12l4.5 4.5L19 7"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'
+};
+const icon = (n, cls) => `<svg class="ic ${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
+
+const WH = '<circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>';
+const CAR = {
+  Saloon:`<path d="M2.5 16.5v-2.9c0-.7.5-1.3 1.2-1.5L6.6 11.2 8.6 8.2c.4-.6 1-.9 1.7-.9h3.4c.7 0 1.3.3 1.7.9l2.1 3 2.8.9c.7.2 1.2.8 1.2 1.5v2.9"/><path d="M2.5 16.5H5M9 16.5h6M19 16.5h2.5"/>${WH}`,
+  SUV:`<path d="M2.5 16.5v-3.2c0-.7.5-1.3 1.1-1.5l2.6-.9 1.1-2.6c.3-.7.9-1.1 1.6-1.1h7.6c.7 0 1.3.4 1.6 1l1.6 3.1 1.9.6c.7.2 1.1.8 1.1 1.5v3.1"/><path d="M7.3 10.9h12.4"/><path d="M2.5 16.5H5M9 16.5h6M19 16.5h3.7"/>${WH}`,
+  Van:`<path d="M2.5 16.5V8.6c0-1 .8-1.8 1.8-1.8h11.4c.6 0 1.2.3 1.5.8l3.1 4.1c.2.3.3.6.3.9v3.9"/><path d="M2.5 11h17.8M8 6.8V11M13.5 6.8V11"/><path d="M2.5 16.5H5M9 16.5h6M19 16.5h1.6"/>${WH}`,
+  '4x4':`<path d="M2.5 16.5v-3.4c0-.6.4-1.1 1-1.3l2.4-.9V7.4c0-.7.5-1.2 1.2-1.2h9.2c.6 0 1.1.3 1.4.8l1.6 2.9 2.1.6c.6.2 1 .7 1 1.3v4.7"/><path d="M8 3.8h8M9.5 3.8v2.4M14.5 3.8v2.4"/><path d="M2.5 16.5H4.7M9.3 16.5h5.4M19.3 16.5h3.1"/><circle cx="7" cy="16.5" r="2.3"/><circle cx="17" cy="16.5" r="2.3"/>`,
+  Pickup:`<path d="M2.5 16.5v-2.9c0-.6.4-1.2 1-1.4l2.9-1 1.7-3.1c.3-.6.9-.9 1.6-.9H12c.6 0 1.1.3 1.4.8l1.4 2.4H21c.6 0 1 .4 1 1v5.1"/><path d="M14.8 10.4v6.1"/><path d="M2.5 16.5H5M9 16.5h6M19 16.5h3"/>${WH}`
+};
+const carIcon = type => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAR[type] || CAR.Saloon}</svg>`;
+
+/* ============ STATE ============ */
+const S = {
+  me:null, role:null, tab:'home', page:'home', authMode:'login', carId:null, draft:null, msg:'', seq:100,
+  anim:true, pop:false, collapsed:false,
+  filter:{city:'', type:''}, log:[], support:[],
+  bellOpen:false, acctOpen:false,
+  receiptId:null, policy:null, payMethod:'mtn',
+  notifications:[
+    {id:'n1', text:'Booking DS-2026-00181 confirmed', time:'2h ago', unread:true, tab:'trips'},
+    {id:'n2', text:'Joseph Mugisha is now an approved driver', time:'Yesterday', unread:false, tab:'home'},
+    {id:'n3', text:'Toyota RAV4 — new booking request', time:'2 days ago', unread:true, tab:'requests'}
+  ],
+  settings:{commission:20, townDriver:70000, upDriver:105000, overnight:60000, upLimitDays:3, minPayPct:50},
+  users:[
+    {id:'u1', username:'amina', password:'123456', name:'Amina Nakato', phone:'256772100001', roles:['owner','driver','hirer'], driverStatus:'approved', askStatus:'approved', rateTown:55000, rateUp:85000, city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2028-06-30'}, online:true, rating:{score:4.9, count:41}, joined:'2024'},
+    {id:'u2', username:'brian', password:'123456', name:'Brian Okello', phone:'256772100002', roles:['hirer'], city:'Entebbe', idVerified:true, idType:'Passport', permit:{ok:true, expiry:'2027-03-01'}, rating:{score:4.7, count:15}, joined:'2025'},
+    {id:'u3', username:'joseph', password:'123456', name:'Joseph Mugisha', phone:'256772100003', roles:['driver'], driverStatus:'approved', askStatus:'approved', rateTown:50000, rateUp:80000, city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2029-01-15'}, online:false, rating:{score:4.8, count:28}, joined:'2024'},
+    {id:'u4', username:'peter', password:'123456', name:'Peter Ssemwogerere', phone:'256772100004', roles:['driver'], driverStatus:'pending', askStatus:'none', city:'Mbarara', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2028-09-01'}, online:false, rating:{score:4.5, count:6}, joined:'2025'},
+    {id:'admin', username:'admin', password:'123456', name:'DriveShare Admin', phone:WA, roles:['admin'], city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:false, expiry:''}, rating:{score:5.0, count:0}, joined:'2024'}
+  ],
+  cars:[
+    {id:'c1', ownerId:'u1', make:'Toyota Premio', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:150000, driverOk:true, upOk:false, insured:true, status:'live', rating:{score:4.8, count:34}},
+    {id:'c2', ownerId:'u1', make:'Toyota RAV4', type:'SUV', seats:5, trans:'Automatic', city:'Entebbe', daily:320000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.9, count:27}},
+    {id:'c3', ownerId:'u1', make:'Toyota Land Cruiser', type:'4x4', seats:7, trans:'Automatic', city:'Kampala', daily:550000, driverOk:true, upOk:true, insured:false, status:'pending', rating:{score:4.7, count:12}},
+    {id:'c4', ownerId:'u2', make:'Toyota Hiace', type:'Van', seats:14, trans:'Manual', city:'Jinja', daily:380000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.6, count:19}},
+    {id:'c5', ownerId:'admin', make:'Toyota Corolla', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:140000, driverOk:true, upOk:false, insured:true, status:'live', rating:{score:4.8, count:48}, fleet:true},
+    {id:'c6', ownerId:'u1', make:'Toyota Hilux', type:'Pickup', seats:5, trans:'Manual', city:'Mbarara', daily:260000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.9, count:22}}
+  ],
+  bookings:[
+    {id:'b1', ref:'DS-2026-00181', carId:'c2', hirerId:'u2', mode:'driver', zone:'upcountry', start:'2026-12-20', end:'2026-12-22', dest:'Jinja', pickup:'Entebbe Airport', status:'requested', driverId:null, paid:0},
+    {id:'b2', ref:'DS-2026-00182', carId:'c1', hirerId:'u2', mode:'self', zone:'town', start:'2026-12-15', end:'2026-12-16', dest:'', pickup:'Kololo', status:'accepted', driverId:null, paid:0},
+    {id:'b3', ref:'DS-2026-00183', carId:'c5', hirerId:'u2', mode:'driver', zone:'town', start:'2026-12-12', end:'2026-12-12', dest:'', pickup:'Entebbe Airport', status:'driver_assigned', driverId:'u3', paid:null}
+  ]
+};
+try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
+S.theme = document.documentElement.getAttribute('data-theme') || 'light';
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+
+/* ============ HELPERS ============ */
+const uById = id => S.users.find(u => u.id === id);
+const cById = id => S.cars.find(c => c.id === id);
+const me = () => uById(S.me);
+const hasRole = r => !!me() && me().roles.includes(r);
+const firstName = () => me().name.split(' ')[0];
+const initials = n => n.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+const permitValid = u => !!u.permit && u.permit.ok && u.permit.expiry >= TODAY;
+const isUp = d => d.mode === 'driver' && d.zone === 'upcountry';
+const pickupText = d => d.pickup === 'Other' ? (d.pickupOther || 'To be confirmed') : d.pickup;
+const d2n = s => { const p = s.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+const calDays = (a, b) => Math.max(1, Math.round((d2n(b) - d2n(a)) / 86400000) + 1);
+const fmtDate = s => new Date(d2n(s)).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
+const normalisePhone = raw => { let d = raw.replace(/[^\d+]/g, ''); if (d[0] === '+') d = d.slice(1); if (d[0] === '0') d = '256' + d.slice(1); return d; };
+const nextRef = () => 'DS-' + new Date().getFullYear() + '-' + String(184 + (S.seq - 100)).padStart(5, '0');
+
+function quote(c, d){
+  const days = calDays(d.start, d.end), nights = days - 1;
+  const rent = c.daily * days;
+  let driveDay = 0, night = 0;
+  if (d.mode === 'driver'){
+    const up = d.zone === 'upcountry';
+    driveDay = (up ? S.settings.upDriver : S.settings.townDriver) * days;
+    night = up ? S.settings.overnight * nights : 0;
+  }
+  return {days, nights, rent, driveDay, night, drv: driveDay + night, total: rent + driveDay + night};
+}
+S.bookings.forEach(b => { Object.assign(b, quote(cById(b.carId), b)); if (b.paid === null) b.paid = b.total; });
+
+const minPay = b => Math.ceil(b.total * S.settings.minPayPct / 100);
+const isLong = b => b.zone === 'upcountry' && b.mode === 'driver' && b.days > S.settings.upLimitDays;
+const driverRate = (u, zone) => zone === 'upcountry' ? u.rateUp : u.rateTown;
+const ownerNet = b => Math.round(b.rent * (1 - S.settings.commission / 100));
+const driverPay = b => b.driverId ? driverRate(uById(b.driverId), b.zone) * b.days + b.night : 0;
+function platformCut(b){
+  let cut = Math.round(b.rent * S.settings.commission / 100);
+  if (b.mode === 'driver' && b.driverId) cut += b.driveDay - driverRate(uById(b.driverId), b.zone) * b.days;
+  return cut;
+}
+const modeText = b => b.mode === 'self' ? 'Self-drive' : (b.zone === 'upcountry' ? 'Driver, upcountry' : 'Driver, in town');
+const tag = s => `<span class="tag ${TAGCLS[s]||''}">${STATUS[s]||s}</span>`;
+const stars = r => `<span class="rating" aria-label="Rated ${r.score} out of 5 from ${r.count} reviews"><span class="star">★</span>${r.score.toFixed(1)}<span class="muted" style="font-weight:400"> (${r.count})</span></span>`;
+
+function sparkline(vals, color){
+  const max = Math.max(...vals, 1), min = Math.min(...vals, 0), range = max - min || 1;
+  const W = 100, H = 30;
+  const pts = vals.map((v,i) => {
+    const x = (i / Math.max(1, vals.length - 1)) * W;
+    const y = H - ((v - min) / range) * (H - 6) - 3;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color || 'var(--green)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function log(text){
+  S.log.unshift({t: new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), m:text});
+  if (S.log.length > 30) S.log.pop();
+}
+S.log.push({t:'09:10', m:'Brian Okello requested a self-drive trip'}, {t:'08:45', m:'Joseph Mugisha approved as a driver'});
+
+function bars(vals, labels){
+  const max = Math.max(1, ...vals);
+  return `<div class="bars">${vals.map((v, i) => `<div class="bar-col">
+    <div class="bar" style="--i:${i};height:${Math.max(4, Math.round(v / max * 100))}%" title="${v.toLocaleString('en-US')}"></div>
+    <span>${labels[i]}</span></div>`).join('')}</div>`;
+}
+const chartCard = (title, vals, labels, note) =>
+  `<div class="card"><div class="row between"><h3>${title}</h3><span class="muted">${note}</span></div>${bars(vals, labels)}</div>`;
+
+function stats(items){
+  return `<div class="stats">${items.map(([l, v, s, ic, spark], i) => {
+    let cnt = '';
+    if (typeof v === 'number') cnt = `data-count="${v}"`;
+    else if (typeof v === 'string' && v.indexOf('UGX ') === 0) cnt = `data-count="${parseInt(v.replace(/[^\d]/g, ''), 10) || 0}" data-ugx="1"`;
+    return `<div class="stat ${i === 0 ? 'hero' : ''}" style="--i:${i}"><div class="sico">${icon(ic)}</div><span>${l}</span><b ${cnt}>${v}</b><small>${s||''}</small>${spark ? sparkline(spark) : ''}</div>`;
+  }).join('')}</div>`;
+}
+function dashHead(){
+  const h = new Date().getHours(), p = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  const d = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
+  return `<p class="muted">${d}</p><h2>Good ${p}, ${firstName()}</h2>`;
+}
+const item = (title, sub, actions) => `<div class="item"><div><b>${title}</b><div class="muted">${sub}</div></div><div class="row">${actions}</div></div>`;
+const trustStrip = `<div class="trust-strip">
+  <span>${icon('shield')} Fully insured</span>
+  <span>${icon('cal')} Free cancellation 48h</span>
+  <span>${icon('help')} 24/7 support</span>
+  <span>${icon('lock')} Secure payment</span>
+</div>`;
+const emptyState = (title, body, actionHtml) => `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4M16 6V4"/></svg><b>${title}</b><p>${body}</p>${actionHtml||''}</div>`;
+
+const STEP_LABELS = {requested:'Requested', accepted:'Accepted', confirmed:'Paid', driver_assigned:'Driver', active:'On trip', completed:'Done'};
+function stepperFor(b){
+  const keys = b.mode === 'self'
+    ? ['requested','accepted','confirmed','active','completed']
+    : ['requested','accepted','confirmed','driver_assigned','active','completed'];
+  let current = keys.indexOf(b.status);
+  if (b.status === 'admin_review') current = 0.5;
+  if (b.status === 'declined' || b.status === 'cancelled' || b.status === 'disputed') current = -1;
+  return `<div class="stepper">${keys.map((k, i) => {
+    let cls = '';
+    if (current >= 0) {
+      if (i < current) cls = 'done';
+      else if (i === Math.floor(current)) cls = 'current';
+    }
+    return `<div class="step ${cls}">${STEP_LABELS[k]}</div>`;
+  }).join('')}</div>`;
+}
+
+function carMini(c, st){
+  return `<button class="card click" onclick="openCar('${c.id}')" aria-label="${c.make}, ${ugx(c.daily)} per day in ${c.city}" style="${st||'margin:0'}">
+    <div class="cimg">${carIcon(c.type)}</div>
+    <div class="row between"><b>${c.make}</b>${c.insured ? '' : '<span class="tag warn">Not insured</span>'}</div>
+    <div class="row between" style="margin-top:4px"><span class="muted">${c.city} · ${c.type} · ${c.seats} seats</span>${stars(c.rating)}</div>
+    <div class="row between" style="margin-top:14px"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'With driver' : 'Self-drive'}</span></div>
+  </button>`;
+}
+function tripRow(b){
+  const c = cById(b.carId);
+  return `<div class="line"><div><b>${c.make}</b><div class="muted">${fmtDate(b.start)} · ${modeText(b)}</div></div>
+    <div style="text-align:right">${tag(b.status)}<div class="muted" style="margin-top:4px">${ugx(b.total)}</div></div></div>`;
+}
+
+/* ============ FEEDBACK ============ */
+function toast(m, err){
+  if (err === undefined) err = ERR_RE.test(m);
+  const box = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${err ? '<path d="M12 7v6"/><path d="M12 17h.01"/>' : '<path class="ck" d="M5 12l4.5 4.5L19 7"/>'}</svg></span><span>${m}</span>`;
+  box.appendChild(t);
+  t.onclick = () => t.remove();
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, 3800);
+}
+function countUp(){
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const end = +el.dataset.count, isUgx = el.dataset.ugx === '1', t0 = performance.now(), dur = 750;
+    const f = t => {
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3), v = Math.round(end * e);
+      el.textContent = isUgx ? ugx(v) : v.toLocaleString('en-US');
+      if (p < 1) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+}
+function initReveal(){
+  const els = document.querySelectorAll('.rv');
+  if (!('IntersectionObserver' in window)){ els.forEach(e => e.classList.add('in')); return; }
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }), {threshold:.12});
+  els.forEach(e => io.observe(e));
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.btn');
+  if (!el || el.disabled) return;
+  const r = el.getBoundingClientRect(), size = Math.max(r.width, r.height) * 1.2;
+  const s = document.createElement('span');
+  s.className = 'rip';
+  s.style.width = s.style.height = size + 'px';
+  s.style.left = (e.clientX - r.left - size / 2) + 'px';
+  s.style.top = (e.clientY - r.top - size / 2) + 'px';
+  el.appendChild(s);
+  setTimeout(() => s.remove(), 650);
+});
+
+/* ============ ACCOUNTS ============ */
+function loginAs(id){ S.me = id; S.role = null; S.tab = 'home'; S.page = 'home'; S.anim = true; S.pop = true; try{localStorage.setItem('ds_session',id);}catch(e){} closeMenus(); render(); }
+function login(e){
+  e.preventDefault();
+  const un = e.target.username.value.trim().toLowerCase();
+  const pw = e.target.password.value;
+  const u = S.users.find(x => x.username === un && (x.password === pw || (!x.password && pw === '123456')));
+  if (!u){ toast('Invalid username or password. Try a sample account.', true); return false; }
+  loginAs(u.id); return false;
+}
+function signupNext(f){
+  const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
+  if (!f.name.value.trim() || !un || !f.phone.value.trim() || !f.password.value){ toast('Please fill in your name, username, password and phone number.', true); return; }
+  if (!/^[a-z0-9_]{3,20}$/.test(un)){ toast('Usernames need 3 to 20 letters, numbers or underscores.', true); return; }
+  if (S.users.some(x => x.username === un)){ toast('That username is taken. Choose another.', true); return; }
+  if (!/^256\d{9}$/.test(phone)){ toast('Enter a valid Ugandan number, for example 0772 123 456.', true); return; }
+  f.dataset.step = '2';
+}
+function signupBack(f){ f.dataset.step = '1'; }
+function signup(e){
+  e.preventDefault();
+  const f = e.target;
+  if (f.dataset.step === '1'){ signupNext(f); return false; }
+  const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
+  const hasId = f.hasId.value === 'yes';
+  const u = {id:'u' + (++S.seq), username:un, password:f.password.value, name:f.name.value.trim(), phone, roles:['hirer'], city:f.city.value,
+    idVerified:hasId, idType: hasId ? f.idType.value : '', permit:{ok:false, expiry:''}, rating:{score:0, count:0}, joined:'2026'};
+  S.users.push(u);
+  log(u.name + ' joined DriveShare');
+  S.msg = hasId ? 'Welcome, ' + u.name + '.' : 'Welcome, ' + u.name + '. Add a valid ID in Account before you book.';
+  loginAs(u.id); return false;
+}
+function submitId(e){
+  e.preventDefault(); const f = e.target, u = me();
+  u.idType = f.idType.value; u.idVerified = true;
+  log(u.name + ' verified ID');
+  S.msg = 'ID submitted and verified. You can book now.'; render(); return false;
+}
+function submitPermit(e){
+  e.preventDefault(); const exp = e.target.expiry.value;
+  if (!exp || exp < TODAY){ S.msg = 'That permit has expired or has no expiry date.'; render(); return false; }
+  me().permit = {ok:true, expiry:exp};
+  S.msg = 'Permit saved. Valid until ' + fmtDate(exp) + '.'; render(); return false;
+}
+function requestUsername(e){
+  e.preventDefault();
+  const w = e.target.wanted.value.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(w)){ S.msg = 'Usernames need 3 to 20 letters, numbers or underscores.'; render(); return false; }
+  S.support.push({id:'s' + (++S.seq), userId:me().id, wanted:w, status:'open'});
+  S.msg = 'Request sent to support. An admin will review it.'; render(); return false;
+}
+function logout(){ S.me = null; S.page = 'home'; S.anim = true; closeMenus(); try{localStorage.removeItem('ds_session');}catch(e){} render(); }
+function openAuth(mode){ S.page = 'auth'; S.authMode = mode || 'login'; render(); window.scrollTo(0, 0); }
+function home(){ S.page = 'home'; render(); window.scrollTo(0, 0); }
+function setAuthMode(m){ S.authMode = m; const c = document.querySelector('.acard'); if (c) c.dataset.mode = m; }
+function addRole(r){
+  const u = me();
+  if (r === 'owner'){
+    if (u.roles.includes('owner')) return;
+    if (!u.ownerApplied) u.ownerApplied = 'listing';
+    S.tab = 'listCar'; S.anim = true; S.pop = true;
+    S.msg = 'List your car below. We will review it and grant you owner access within 24h.';
+    render(); return;
+  }
+  if (!u.roles.includes(r)) u.roles.push(r);
+  if (r === 'driver'){ u.driverStatus = 'pending'; u.askStatus = 'none'; S.msg = 'Driver application sent. An admin will review it.'; log(u.name + ' applied to be a driver'); }
+  S.role = r; S.tab = 'home'; S.anim = true; S.pop = true; render();
+}
+function toggleOnline(){ const u = me(); u.online = !u.online; S.msg = u.online ? 'You are online and can receive trips.' : 'You are offline.'; render(); }
+
+/* ============ THEME, MENUS ============ */
+function toggleTheme(){
+  const next = isDark() ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  S.theme = next;
+  try { localStorage.setItem('ds_theme', next); } catch(e){}
+  render();
+}
+function toggleBell(){ S.bellOpen = !S.bellOpen; S.acctOpen = false; render(); }
+function toggleAcct(){ S.acctOpen = !S.acctOpen; S.bellOpen = false; render(); }
+function closeMenus(){ S.bellOpen = false; S.acctOpen = false; }
+function goNotif(id){
+  const n = S.notifications.find(x => x.id === id);
+  if (!n) return;
+  n.unread = false; closeMenus();
+  if (n.tab) navTo(n.tab); else render();
+}
+function markAllRead(){ S.notifications.forEach(n => n.unread = false); S.msg = 'All notifications marked as read.'; closeMenus(); render(); }
+
+/* ============ RECEIPT, POLICY ============ */
+function openReceipt(id){ S.receiptId = id; render(); }
+function closeReceipt(){ S.receiptId = null; render(); }
+function openPolicy(k){ S.policy = k; render(); }
+function closePolicy(){ S.policy = null; render(); }
+const POLICIES = {
+  about:  {title:'About DriveShare', body:`<p class="muted" style="margin:12px 0">DriveShare is a car-hire marketplace for Uganda. We connect hirers, owners and drivers with transparent UGX pricing — no hidden fees.</p><p class="muted">Every booking is protected by our ID verification, insurance partners and 24/7 support.</p>`},
+  how:    {title:'How DriveShare works', body:`<p class="muted" style="margin:12px 0">1. Choose a car and dates.</p><p class="muted">2. Pick self-drive or add a DriveShare driver.</p><p class="muted">3. The owner accepts, you pay at least 50% to confirm.</p><p class="muted">4. Pick up the car — support is one tap away.</p>`},
+  safety: {title:'Safety', body:`<p class="muted" style="margin:12px 0">Every owner, driver and self-drive hirer is ID-verified. All listed cars must hold a valid logbook and insurance. Report any issue during a trip via the app and we will call you within 30 minutes.</p>`},
+  terms:  {title:'Terms of service', body:`<p class="muted" style="margin:12px 0">Bookings are agreements between hirer and owner. DriveShare acts as a marketplace and payment facilitator. A 20% service share applies to car rental.</p><p class="muted">Full terms are available on request.</p>`},
+  privacy:{title:'Privacy', body:`<p class="muted" style="margin:12px 0">We collect only what is needed to verify identity, fulfil bookings and provide support. We never sell your data. You can request deletion at any time.</p>`}
+};
+
+function renderReceipt(){
+  if (!S.receiptId) return '';
+  const b = S.bookings.find(x => x.id === S.receiptId);
+  if (!b) return '';
+  const c = cById(b.carId), h = uById(b.hirerId);
+  return `<div class="modal-overlay" onclick="if(event.target===this)closeReceipt()"><div class="modal" role="dialog" aria-modal="true" aria-label="Receipt">
+    <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><i>D</i>DriveShare</div></div>
+    <div class="receipt-head"><div><div class="muted" style="font-size:12px">Receipt</div><div class="receipt-ref">${b.ref || ('DS-2026-' + b.id.replace('b','').padStart(5,'0'))}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Issued</div><div style="font-weight:600">${fmtDate(TODAY)}</div></div></div>
+    <div class="line"><span>Hirer</span><b>${h.name}</b></div>
+    <div class="line"><span>Car</span><b>${c.make}</b></div>
+    <div class="line"><span>Dates</span><b>${fmtDate(b.start)} → ${fmtDate(b.end)}</b></div>
+    <div class="line"><span>Mode</span><b>${modeText(b)}</b></div>
+    <div class="line"><span>Car (${b.days} day${b.days>1?'s':''})</span><span>${ugx(b.rent)}</span></div>
+    ${b.mode === 'driver' ? `<div class="line"><span>Driver</span><span>${ugx(b.driveDay)}</span></div>` : ''}
+    ${b.night ? `<div class="line"><span>Overnight</span><span>${ugx(b.night)}</span></div>` : ''}
+    <div class="line"><span>Refundable deposit</span><span>${ugx(DEPOSIT)}</span></div>
+    <div class="line total"><span>Total</span><span>${ugx(b.total + DEPOSIT)}</span></div>
+    <div class="line"><span>Paid so far</span><b style="color:var(--green)">${ugx(b.paid || 0)}</b></div>
+    <p class="muted" style="margin-top:14px;font-size:12px">The deposit is refunded within 24 hours of return, subject to the car being returned in the agreed condition.</p>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" style="flex:1" onclick="closeReceipt()">Close</button>
+      <button class="btn dark" style="flex:1" onclick="window.print()">Print</button>
+    </div>
+  </div></div>`;
+}
+function renderPolicy(){
+  if (!S.policy) return '';
+  const p = POLICIES[S.policy];
+  if (!p) return '';
+  return `<div class="modal-overlay" onclick="if(event.target===this)closePolicy()"><div class="modal" role="dialog" aria-modal="true" aria-label="${p.title}">
+    <h2>${p.title}</h2>${p.body}
+    <button class="btn dark block" style="margin-top:16px" onclick="closePolicy()">Close</button>
+  </div></div>`;
+}
+
+/* ============ SHELL ============ */
+let shellUser = null, shellRole = null, navT = null;
+const curTabs = () => [...TABS[S.role], ['profile','Account','user']];
+
+function buildShell(){
+  document.getElementById('app').innerHTML = `
+    <div class="shell">
+      <aside class="side ${S.collapsed ? 'c' : ''}" id="side">
+        <div class="side-top">
+          <button class="mark" title="Open or close the menu" onclick="toggleSide()">D</button>
+          <span class="brandname">DriveShare</span>
+          <button class="coll" title="Collapse the menu" onclick="toggleSide()">${icon('chev')}</button>
+        </div>
+        <nav class="nvlist" id="nvlist"></nav>
+        <div class="side-foot"><div class="me"><div class="av">${icon('user')}</div>
+          <div class="who"><b id="mename"></b><small id="meuser"></small></div>
+          <button class="lo" title="Log out" onclick="logout()">${icon('logout')}</button></div></div>
+      </aside>
+      <div class="main">
+        <div class="topbar">
+          <div class="crumb" id="crumb"></div>
+          <div class="tb-right">
+            <button class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">${icon(isDark() ? 'sun' : 'moon')}</button>
+            <div style="position:relative" id="bellWrap"></div>
+            <div class="roles" id="roles"></div>
+            <div class="acct" id="acct"></div>
+          </div>
+        </div>
+        <div class="content" id="content"></div>
+      </div>
+    </div>
+    <nav class="bottom" id="bnav"></nav>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const s = document.getElementById('side'); if (s) s.classList.add('ready'); }));
+}
+function fillNav(){
+  const tabs = curTabs();
+  document.getElementById('nvlist').innerHTML = `<div class="nvpill" id="pill"></div>` +
+    tabs.map(([k, l, ic]) => `<button class="nv" title="${l}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span></button>`).join('');
+  document.getElementById('bnav').innerHTML = tabs.map(([k, l, ic]) => `<button class="bn" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span></button>`).join('');
+  const r = document.getElementById('roles'), multi = me().roles.length > 1;
+  r.innerHTML = multi ? me().roles.map(x => `<button data-r="${x}" onclick="setRole('${x}')">${LABEL[x]}</button>`).join('') : '';
+  r.style.display = multi ? 'flex' : 'none';
+}
+function fillTopMenus(){
+  const bellWrap = document.getElementById('bellWrap');
+  if (!bellWrap) return;
+  const unread = S.notifications.some(n => n.unread);
+  bellWrap.innerHTML = `<button class="bell" onclick="toggleBell()" aria-label="Notifications" aria-expanded="${S.bellOpen}">${icon('bell')}${unread ? '<span class="dot"></span>' : ''}</button>` +
+    (S.bellOpen ? `<div class="bell-menu" role="menu">
+      <div style="padding:8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
+        <b style="font-size:13px">Notifications</b>
+        <button class="link" onclick="markAllRead()" style="font-size:12px">Mark all read</button>
+      </div>
+      ${S.notifications.length ? S.notifications.map(n => `<button class="acct-item" onclick="goNotif('${n.id}')">
+        <span style="width:8px;height:8px;border-radius:50%;background:${n.unread ? 'var(--green)' : 'var(--line)'};flex:0 0 auto"></span>
+        <div style="flex:1;text-align:left"><div style="font-size:13px">${n.text}</div><div class="muted" style="font-size:11.5px">${n.time}</div></div>
+      </button>`).join('') : emptyState('All caught up', 'New notifications will appear here.')}
+    </div>` : '');
+  const acct = document.getElementById('acct');
+  if (!acct) return;
+  acct.innerHTML = `<button class="av" onclick="toggleAcct()" aria-label="Account menu" aria-expanded="${S.acctOpen}">${initials(me().name)}</button>` +
+    (S.acctOpen ? `<div class="acct-menu" role="menu">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:4px">
+        <div style="font-weight:600;font-size:13.5px">${me().name}</div>
+        <div class="muted" style="font-size:12px">@${me().username}</div>
+      </div>
+      <button class="acct-item" onclick="closeMenus();navTo('profile')">${icon('user')} Account</button>
+      <button class="acct-item" onclick="toggleTheme()">${icon(isDark() ? 'sun' : 'moon')} ${isDark() ? 'Light' : 'Dark'} mode</button>
+      <div style="height:1px;background:var(--line);margin:6px 0"></div>
+      <button class="acct-item" onclick="logout()" style="color:var(--bad)">${icon('logout')} Log out</button>
+    </div>` : '');
+}
+function syncNav(pop){
+  const tabs = curTabs(), key = S.tab === 'car' ? 'browse' : S.tab;
+  const idx = Math.max(0, tabs.findIndex(t => t[0] === key));
+  document.querySelectorAll('#nvlist .nv').forEach((b, i) => b.classList.toggle('on', i === idx));
+  document.querySelectorAll('#bnav .bn').forEach((b, i) => b.classList.toggle('on', i === idx));
+  document.querySelectorAll('#roles button').forEach(b => b.classList.toggle('on', b.dataset.r === S.role));
+  const pill = document.getElementById('pill'); if (pill) pill.style.transform = 'translateY(' + (idx * 66) + 'px)';
+  document.getElementById('crumb').textContent = LABEL[S.role] + ' · ' + tabs[idx][1];
+  document.getElementById('mename').textContent = me().name;
+  document.getElementById('meuser').textContent = '@' + me().username;
+  fillTopMenus();
+  if (pop) document.querySelectorAll('#nvlist .nv.on .ic, #bnav .bn.on .ic').forEach(ic => { ic.classList.remove('pop'); void ic.getBoundingClientRect(); ic.classList.add('pop'); });
+}
+
+function errorFallback(){
+  return `<div style="min-height:100vh;display:grid;place-items:center;padding:24px;font-family:var(--font);background:var(--bg);color:var(--ink)">
+    <div style="max-width:440px;text-align:center">
+      <div style="width:64px;height:64px;border-radius:50%;background:var(--warn-bg);color:var(--warn);display:grid;place-items:center;margin:0 auto 18px">${icon('help')}</div>
+      <h2 style="margin-bottom:8px">Something went wrong</h2>
+      <p class="muted" style="margin-bottom:20px">We couldn't load this page. Please try again.</p>
+      <button class="btn dark" onclick="location.reload()">Reload</button>
+    </div>
+  </div>`;
+}
+
+function render(){
+  try { _render(); }
+  catch (err) {
+    console.error(err);
+    document.getElementById('app').innerHTML = errorFallback();
+    document.getElementById('portal').innerHTML = '';
+    return;
+  }
+  const portal = document.getElementById('portal');
+  portal.innerHTML = renderReceipt() + renderPolicy();
+}
+function _render(){
+  const app = document.getElementById('app');
+  const anim = S.anim, pop = S.pop, m = S.msg;
+  S.anim = false; S.pop = false; S.msg = '';
+  if (!me()){
+    shellUser = null;
+    app.innerHTML = S.page === 'auth' ? authView() : publicView();
+  } else {
+    if (!S.role || !hasRole(S.role)) S.role = me().roles[0];
+    const tabs = curTabs();
+    if (!['car','listCar'].includes(S.tab) && !tabs.some(t => t[0] === S.tab)) S.tab = 'home';
+    if (shellUser !== S.me || !document.getElementById('content')){ buildShell(); shellUser = S.me; shellRole = null; }
+    if (shellRole !== S.role || document.querySelectorAll('#nvlist .nv').length !== tabs.length){ fillNav(); shellRole = S.role; }
+    syncNav(pop);
+    const idWarn = !me().idVerified ? `<div class="notice">Your ID is not verified yet — you can't book or list cars. <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
+    const c = document.getElementById('content');
+    c.className = 'content' + (anim ? ' anim' : '');
+    c.innerHTML = `<div class="page">${idWarn}${view()}</div>`;
+  }
+  if (m) toast(m);
+  if (anim) { window.scrollTo(0, 0); countUp(); }
+  initReveal();
+}
+function navTo(t){
+  const key = S.tab === 'car' ? 'browse' : S.tab;
+  if (t === key && S.tab !== 'car') return;
+  S.tab = t; S.carId = null; S.receiptId = null; S.anim = true; closeMenus();
+  syncNav(true);
+  const pg = document.querySelector('.page'); if (pg) pg.classList.add('leave');
+  clearTimeout(navT); navT = setTimeout(render, 170);
+}
+function setRole(r){
+  if (r === S.role) return;
+  S.role = r; S.tab = 'home'; S.carId = null; S.anim = true; S.pop = true; closeMenus();
+  document.querySelectorAll('#roles button').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+  const pg = document.querySelector('.page'); if (pg) pg.classList.add('leave');
+  clearTimeout(navT); navT = setTimeout(render, 170);
+}
+function toggleSide(){
+  const el = document.getElementById('side'); if (!el) return;
+  el.classList.toggle('c'); S.collapsed = el.classList.contains('c');
+  try { localStorage.setItem('ds_side', S.collapsed ? '1' : '0'); } catch (e) {}
+}
+function view(){
+  switch (S.tab){
+    case 'home': return homeView();
+    case 'car': return carView();
+    case 'listCar': return listCarView();
+    case 'browse': return browseView();
+    case 'trips': return tripsView();
+    case 'cars': return carsView();
+    case 'requests': return requestsView();
+    case 'earn': return earnView();
+    case 'drive': return driveView();
+    case 'dearn': return driverEarnView();
+    case 'approve': return approveView();
+    case 'bookings': return bookingsView();
+    case 'users': return usersView();
+    case 'settings': return settingsView();
+    case 'profile': return profileView();
+  }
+  return '';
+}
+
+/* ============ PUBLIC ============ */
+function publicView(){
+  const live = S.cars.filter(c => c.status === 'live').slice(0, 3);
+  return `
+    <header class="hero">
+      <div class="shape s1"></div><div class="shape s2"></div>
+      <div class="nav"><div class="logo light"><i>D</i>DriveShare</div>
+        <div class="row"><a class="btn outline sm" href="https://wa.me/${WA}" target="_blank" rel="noopener">WhatsApp</a><button class="btn outline sm" onclick="openAuth('login')">Log in</button><button class="btn sm" onclick="openAuth('signup')">Get started</button></div></div>
+      <div class="in">
+        <div>
+          <span class="pill">Launching in Kampala and Entebbe</span>
+          <h1 style="margin-top:22px">Hire a car in Uganda. <span>Or put yours to work.</span></h1>
+          <p class="lead">Self-drive, or add a DriveShare driver. Every price is in UGX and shown before you book. Pay at least half to confirm.</p>
+          <div class="row"><button class="btn" onclick="openAuth('signup')">Get started</button><button class="btn outline" onclick="openAuth('login')">I have an account</button></div>
+        </div>
+        <div class="pcard">
+          <div class="row between" style="align-items:flex-start">
+            <div>
+              <div class="muted" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600">Confirmed</div>
+              <b style="font-size:18px;display:block;margin-top:2px">Toyota RAV4</b>
+              <div class="muted" style="font-size:12px;margin-top:2px">Entebbe · SUV · Automatic</div>
+            </div>
+            <span class="rating" style="font-size:13px"><span class="star">★</span>4.9</span>
+          </div>
+          <div class="row" style="gap:6px;margin:10px 0 14px">
+            <span class="trust">${icon('shield')} Insured</span>
+            <span class="tag">Upcountry</span>
+            <span class="tag">With driver</span>
+          </div>
+          <div style="background:var(--soft);border-radius:14px;padding:14px">
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div style="width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:5px;flex:0 0 auto"></div>
+              <div style="flex:1"><div style="font-weight:600;font-size:13px">Entebbe Airport</div><div class="muted" style="font-size:11.5px">Fri 20 Dec · 09:00</div></div>
+            </div>
+            <div style="border-left:2px dashed var(--line);margin:4px 0 4px 3px;height:12px"></div>
+            <div style="display:flex;gap:10px;align-items:flex-start">
+              <div style="width:8px;height:8px;border-radius:2px;background:var(--ink);margin-top:5px;flex:0 0 auto"></div>
+              <div style="flex:1"><div style="font-weight:600;font-size:13px">Jinja</div><div class="muted" style="font-size:11.5px">Sun 22 Dec · 18:00</div></div>
+            </div>
+          </div>
+          <div class="row between" style="margin-top:12px;font-size:12.5px"><span class="muted">Driver</span><b>Joseph M. · 4.8 ★</b></div>
+          <div class="row between" style="margin-top:4px;font-size:12.5px"><span class="muted">Ref</span><b style="font-family:ui-monospace,monospace;font-size:11.5px">DS-2026-00181</b></div>
+          <div class="line total" style="padding-top:12px;margin-top:6px"><span>Total</span><span>UGX 1,395,000</span></div>
+          <div class="muted" style="font-size:11.5px;margin-top:6px">Deposit held · Refunded within 24h of return</div>
+        </div>
+      </div>
+    </header>
+    <section class="section"><h2 class="rv">How it works</h2><p class="muted rv">One account. Hire, list a car, or drive. Add roles any time.</p>
+      <div class="grid3" style="margin-top:26px">
+        ${[['search','Hirers','Pick your dates, choose self-drive or a DriveShare driver, and pay at least 50% to confirm.'],
+           ['car','Owners','List your car, approve bookings, get paid after the trip. DriveShare keeps a 20% service share.'],
+           ['trips','Drivers','Set your rate, receive assigned trips, and see your earnings clearly.']]
+          .map(([ic, t, d], i) => `<div class="card rv" style="--d:${i}"><div class="ficon">${icon(ic)}</div><h3>${t}</h3><p class="muted">${d}</p></div>`).join('')}
+      </div></section>
+    <section class="section" style="padding-top:0"><h2 class="rv">Cars available now</h2><p class="muted rv" style="margin-top:4px">Every listing is ID-verified and insured.</p>
+      <div class="cars" style="margin-top:26px">${live.map((c, i) => `<div class="rv" style="--d:${i}">${carMini(c)}</div>`).join('')}</div></section>
+    <footer class="footer">
+      <div class="foot-links">
+        <button onclick="openPolicy('about')">About</button>
+        <button onclick="openPolicy('how')">How it works</button>
+        <button onclick="openPolicy('safety')">Safety</button>
+        <button onclick="openPolicy('terms')">Terms</button>
+        <button onclick="openPolicy('privacy')">Privacy</button>
+      </div>
+      <div>DriveShare · Car hire for Uganda · <a href="https://wa.me/${WA}" target="_blank" rel="noopener">Chat on WhatsApp</a></div>
+    </footer>
+    <a class="wa-float" href="https://wa.me/${WA}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M19.05 4.91A9.82 9.82 0 0 0 12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.91-7.01zM12.05 20.15h-.01a8.23 8.23 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.42 5.83c0 4.54-3.7 8.23-8.25 8.23z"/></svg></a>`;
+}
+
+/* ============ AUTH ============ */
+function authView(){
+  return `
+    <div class="authbg"><div class="authwrap">
+      <button class="logo light" onclick="home()"><i>D</i>DriveShare</button>
+      <div class="acard" data-mode="${S.authMode}">
+        <div class="seg"><i></i><button type="button" onclick="setAuthMode('login')">Log in</button><button type="button" onclick="setAuthMode('signup')">Sign up</button></div>
+        <div class="p-login">
+          <h2>Welcome back</h2><p class="muted">Log in with your username.</p>
+          <form onsubmit="login(event)">
+            <label>Username</label><input name="username" autocomplete="username" required>
+            <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
+            <button class="btn dark block">Log in</button>
+          </form>
+        </div>
+        <div class="p-signup">
+          <h2>Create your account</h2><p class="muted">It takes a minute.</p>
+          <form class="sform" data-step="1" onsubmit="signup(event)">
+            <div class="dots"><i></i><i></i></div>
+            <div class="st1">
+              <label>Full name</label><input name="name">
+              <label>Username</label><input name="username" placeholder="3 to 20: a-z, 0-9, _">
+              <label>Password</label><input name="password" type="password" required placeholder="Create a password">
+              <p class="hint">Usernames can only be changed through support.</p>
+              <label>WhatsApp number</label><input name="phone" type="tel" placeholder="0772 123 456">
+              <button type="button" class="btn dark block" onclick="signupNext(this.form)">Continue</button>
+            </div>
+            <div class="st2">
+              <label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select>
+              <label>Do you have a valid ID?</label>
+              <select name="hasId" onchange="this.form.idType.parentElement.hidden = this.value !== 'yes'">
+                <option value="yes">Yes</option><option value="no">No, I will add it later</option></select>
+              <div><label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select></div>
+              <div class="row"><button type="button" class="btn ghost" onclick="signupBack(this.form)">Back</button><button class="btn dark" style="flex:1">Create account</button></div>
+            </div>
+          </form>
+        </div>
+        <details class="demo"><summary>Try a sample account</summary>
+          <div class="row">${S.users.map(u => `<button type="button" class="btn ghost sm" onclick="loginAs('${u.id}')">${u.name}</button>`).join('')}</div>
+        </details>
+      </div>
+      <button class="link light" onclick="home()">Back to site</button>
+    </div></div>`;
+}
+
+/* ============ DASHBOARDS ============ */
+function homeView(){
+  const u = me(), r = S.role;
+  if (r === 'hirer') return hirerHome(u);
+  if (r === 'owner') return ownerHome(u);
+  if (r === 'driver') return driverHome(u);
+  return adminHome();
+}
+function hirerHome(u){
+  const mine = S.bookings.filter(b => b.hirerId === u.id);
+  const paid = mine.reduce((s, b) => s + (b.paid || 0), 0);
+  return dashHead() + stats([
+      ['Open trips', mine.filter(b => OPEN.includes(b.status)).length, 'Upcoming or active', 'trips', [1,2,2,3,2,3]],
+      ['Awaiting payment', mine.filter(b => b.status === 'accepted').length, 'Pay to confirm', 'cal'],
+      ['Paid so far', ugx(paid), 'Across your trips', 'chart', HIST_HIRER.concat(paid).slice(0,6).map(v => v || 0)],
+      ['Verification', u.idVerified ? (permitValid(u) ? 'Complete' : 'ID only') : 'ID missing', permitValid(u) ? 'ID and permit' : 'Add in Account', 'shield']])
+    + `<div class="split"><div>
+        ${chartCard('Your spending', [...HIST_HIRER, paid], MONTHS, 'Last 6 months')}
+        <div class="card"><div class="row between"><h3>Your trips</h3><button class="link" onclick="navTo('trips')">See all</button></div>
+          ${mine.length ? mine.slice(0, 4).map(tripRow).join('') : emptyState('No trips yet', 'Find a car in Kampala, Entebbe or Jinja and your trips will appear here.', `<button class="btn dark sm" onclick="navTo('browse')">Find a car</button>`)}</div>
+      </div><div>
+        <div class="card"><h3>Have a car?</h3><p class="muted" style="margin-bottom:14px">List it and earn from each trip.</p>
+          <button class="btn ghost block" onclick="addRole('owner')">List my car</button></div>
+        <div class="card"><h3>Ready to drive?</h3><p class="muted" style="margin-bottom:14px">Find a self-drive car or add a DriveShare driver.</p>
+          <button class="btn dark block" onclick="navTo('browse')">Find a car</button></div>
+        ${S.cars.filter(c => c.status === 'live').slice(0, 2).map(c => carMini(c, 'margin-bottom:16px')).join('')}
+      </div></div>`;
+}
+function ownerHome(u){
+  const my = S.cars.filter(c => c.ownerId === u.id);
+  const bks = S.bookings.filter(b => cById(b.carId).ownerId === u.id);
+  const net = bks.filter(b => PAID_STATES.includes(b.status)).reduce((s, b) => s + ownerNet(b), 0);
+  const reqs = bks.filter(b => b.status === 'requested');
+  return dashHead() + stats([
+      ['Live cars', my.filter(c => c.status === 'live').length, 'Visible to hirers', 'car', [1,2,3,3,4,my.filter(c => c.status === 'live').length]],
+      ['Awaiting approval', my.filter(c => c.status === 'pending').length, 'With our team', 'shield'],
+      ['Requests', reqs.length, 'Reply within 2 hours', 'inbox'],
+      ['Your earnings', ugx(net), 'After ' + S.settings.commission + '% service share', 'chart', HIST_OWNER.concat(net)],
+      ])
+    + `<div class="split"><div>
+        ${chartCard('Earnings by month', [...HIST_OWNER, net], MONTHS, 'Last 6 months')}
+      </div><div>
+        <div class="card"><h3>Requests</h3>${reqs.length ? reqs.map(reqCard).join('') : emptyState('No requests waiting', "You're all caught up.")}</div>
+        <div class="card"><h3>List another car</h3><button class="btn dark block" onclick="navTo('cars')">Add a car</button></div>
+      </div></div>`;
+}
+function rateCard(u){
+  if (u.askStatus === 'approved')
+    return `<div class="card"><h3>Your rates</h3><div class="line"><span>In town</span><b>${ugx(u.rateTown)}/day</b></div><div class="line"><span>Upcountry</span><b>${ugx(u.rateUp)}/day</b></div></div>`;
+  if (u.askStatus === 'pending')
+    return `<div class="card"><h3>Your rates</h3><p class="muted">You asked ${ugx(u.askTown)}/day in town and ${ugx(u.askUp)}/day upcountry. We're reviewing it.</p></div>`;
+  if (u.askStatus === 'countered')
+    return `<div class="card"><h3>DriveShare suggests</h3><div class="line"><span>In town</span><b>${ugx(u.counterTown)}/day</b></div><div class="line"><span>Upcountry</span><b>${ugx(u.counterUp)}/day</b></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" onclick="acceptCounter()">Accept</button><button class="btn ghost sm" onclick="declineCounter()">Ask again</button></div></div>`;
+  return `<div class="card"><h3>Set your rates</h3><p class="muted" style="margin-bottom:12px">Set your daily rate. We'll confirm within 24 hours.</p>
+    <form onsubmit="submitAsk(event)"><label>In town (UGX per day)</label><input name="town" type="number" min="10000" step="5000" required>
+    <label>Upcountry (UGX per day)</label><input name="up" type="number" min="10000" step="5000" required>
+    <button class="btn dark block">Send my ask</button></form></div>`;
+}
+function driverHome(u){
+  if (u.driverStatus !== 'approved') return dashHead() + pendingDriverCard(u);
+  const mine = S.bookings.filter(b => b.driverId === u.id);
+  const earned = mine.filter(b => b.status === 'completed').reduce((s, b) => s + driverPay(b), 0);
+  return dashHead() + stats([
+      ['Assigned trips', mine.filter(b => OPEN.includes(b.status)).length, 'Trips to do', 'trips', [2,3,1,4,2,mine.filter(b => OPEN.includes(b.status)).length]],
+      ['On a trip now', mine.filter(b => b.status === 'active').length, 'Currently driving', 'car'],
+      ['Your earnings', ugx(earned), 'Completed trips', 'chart'],
+      ['Status', u.online ? 'Online' : 'Offline', 'Go online to get trips', 'user']])
+    + `<div class="split"><div>
+        ${chartCard('Trips per week', [3, 5, 2, 6], ['W1','W2','W3','W4'], 'Last 4 weeks')}
+        <div class="card"><h3>Your trips</h3>${mine.filter(b => OPEN.includes(b.status)).length ? mine.filter(b => OPEN.includes(b.status)).map(tripDriverCard).join('') : emptyState('No trips assigned yet', 'New trips will appear here when an owner confirms a booking.')}</div>
+      </div><div>
+        <div class="card"><div class="row between"><h3 style="margin:0">Availability</h3>
+          <button class="btn sm ${u.online ? 'dark' : ''}" onclick="toggleOnline()">${u.online ? 'Go offline' : 'Go online'}</button></div></div>
+        ${rateCard(u)}
+      </div></div>`;
+}
+function adminHome(){
+  const waiting = S.cars.filter(c => c.status === 'pending').length + S.users.filter(u => u.driverStatus === 'pending' || u.askStatus === 'pending').length
+    + S.bookings.filter(b => b.status === 'admin_review' || b.status === 'disputed').length + S.support.filter(s => s.status === 'open').length;
+  const toAssign = S.bookings.filter(b => b.mode === 'driver' && b.status === 'confirmed').length;
+  const cut = S.bookings.filter(b => PAID_STATES.includes(b.status)).reduce((s, b) => s + platformCut(b), 0);
+  const stages = ['requested','admin_review','accepted','confirmed','driver_assigned','active','completed'];
+  return dashHead() + stats([
+      ['Waiting for you', waiting, 'Approvals and issues', 'shield', [1,2,3,2,4,3,waiting]],
+      ['Need a driver', toAssign, 'Assign below', 'car'],
+      ['DriveShare earnings', ugx(cut), 'Commission and margin', 'chart'],
+      ['Live bookings', S.bookings.filter(b => OPEN.includes(b.status)).length, 'Across the platform', 'cal']])
+    + `<div class="split"><div>
+        ${chartCard('Bookings by stage', stages.map(s => S.bookings.filter(b => b.status === s).length), ['Asked','Review','Pay','Paid','Driver','Active','Done'], 'All time')}
+        <div class="card"><h3>Recent activity</h3>${S.log.slice(0, 6).map(e => `<div class="line"><span>${e.m}</span><span class="muted">${e.t}</span></div>`).join('') || '<p class="empty">Nothing yet.</p>'}</div>
+      </div><div>${approvalsBlock()}${assignBlock()}</div></div>`;
+}
+
+/* ============ SHARED BLOCKS ============ */
+function reqCard(b){
+  const c = cById(b.carId), h = uById(b.hirerId);
+  return `<div class="item"><div><div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
+    <div class="muted">${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</div>
+    <div class="muted">Pickup ${b.pickup} · You earn ${ugx(ownerNet(b))} · Paid ${ugx(b.paid || 0)}</div></div>
+    ${b.status === 'requested' ? `<div class="row"><button class="btn sm" onclick="acceptBk('${b.id}')">Accept</button><button class="btn ghost sm" onclick="setBk('${b.id}','declined')">Decline</button></div>` : ''}
+    ${b.status === 'admin_review' ? `<p class="muted">Long upcountry trip. We will call the hirer and approve it.</p>` : ''}
+    ${b.status === 'accepted' ? `<p class="muted">Awaiting payment from the hirer.</p>` : ''}
+    ${b.status === 'confirmed' && b.mode === 'self' ? `<div><button class="btn ghost sm" onclick="setBk('${b.id}','completed')">Mark car returned</button></div>` : ''}
+    ${b.status === 'confirmed' && b.mode === 'driver' ? `<p class="muted">Confirmed. We will assign a driver.</p>` : ''}
+  </div>`;
+}
+function tripDriverCard(b){
+  const c = cById(b.carId), h = uById(b.hirerId);
+  return `<div class="item"><div><div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
+    <div class="muted">Hirer: ${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · Pickup ${b.pickup}</div>
+    <div class="muted">${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest + ' · ' + b.nights + ' night(s)' : 'In town'} · You earn ${ugx(driverPay(b))}</div></div>
+    ${b.status === 'driver_assigned' ? `<div><button class="btn sm" onclick="setBk('${b.id}','active')">Start trip</button></div>` : ''}
+    ${b.status === 'active' ? `<div><button class="btn sm dark" onclick="setBk('${b.id}','completed')">End trip</button></div>` : ''}
+  </div>`;
+}
+function pendingDriverCard(u){
+  return `<div class="card"><h3>Driver application</h3>
+    <p class="muted">Your application is <b>${u.driverStatus || 'not started'}</b>. Once an admin approves it, you can set your rates and receive trips.</p></div>`;
+}
+function approvalsBlock(){
+  const items = [];
+  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + c.make, `${ugx(c.daily)}/day · ${uById(c.ownerId).name} · ${c.insured ? 'Insured' : 'Not insured'}`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button>`)));
+  S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + u.name, `@${u.username} · ${u.city}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
+  S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + u.name, `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
+    `<button class="btn sm" onclick="approveAsk('${u.id}')">Approve ask</button>
+     <input id="ct-${u.id}" type="number" placeholder="Town" style="width:100px;margin:0"><input id="cu-${u.id}" type="number" placeholder="Upcountry" style="width:110px;margin:0">
+     <button class="btn ghost sm" onclick="counterAsk('${u.id}')">Suggest</button>`)));
+  S.bookings.filter(b => b.status === 'admin_review').forEach(b => { const h = uById(b.hirerId);
+    items.push(item('Long trip: ' + cById(b.carId).make, `${b.days} days to ${b.dest} · ${h.name}`,
+      `<a class="btn ghost sm" href="tel:+${h.phone}">Call +${h.phone}</a><button class="btn sm" onclick="approveTrip('${b.id}')">Approve</button>`)); });
+  S.bookings.filter(b => b.status === 'disputed').forEach(b => items.push(item('Issue: ' + cById(b.carId).make, `${uById(b.hirerId).name} · ${fmtDate(b.start)}`, `<button class="btn sm" onclick="resolveDispute('${b.id}')">Mark resolved</button>`)));
+  S.support.filter(s => s.status === 'open').forEach(s => items.push(item('Username change', `${uById(s.userId).name} (@${uById(s.userId).username}) wants @${s.wanted}`,
+    `<button class="btn sm" onclick="applyUsername('${s.id}')">Apply</button><button class="btn ghost sm" onclick="dismissSupport('${s.id}')">Dismiss</button>`)));
+  return `<div class="card"><h3>Waiting for you</h3>${items.length ? items.join('') : emptyState('All caught up', 'New approvals and issues will appear here.')}</div>`;
+}
+function assignBlock(){
+  const list = S.bookings.filter(b => b.mode === 'driver' && b.status === 'confirmed');
+  const ok = S.users.filter(u => u.driverStatus === 'approved' && u.askStatus === 'approved');
+  return `<div class="card"><h3>Assign drivers</h3>
+    ${list.length ? list.map(b => `<div class="item"><div class="muted">${cById(b.carId).make} · ${fmtDate(b.start)} · Pickup ${b.pickup} · ${b.zone === 'upcountry' ? 'Upcountry to ' + b.dest : 'In town'}</div>
+      <div class="row"><select id="as-${b.id}" style="width:auto;flex:1;margin:0">${ok.map(u => `<option value="${u.id}">${u.name}${u.online ? ' (online)' : ''}</option>`).join('')}</select>
+      <button class="btn sm" onclick="assignDriver('${b.id}')">Assign</button></div></div>`).join('') : emptyState('No trips waiting', 'Confirmed driver bookings will appear here.')}</div>`;
+}
+
+/* ============ HIRER ============ */
+function setFilter(k, v){ S.filter[k] = v; render(); }
+function browseView(){
+  const f = S.filter;
+  const cars = S.cars.filter(c => c.status === 'live' && (!f.city || c.city === f.city) && (!f.type || c.type === f.type));
+  return `<h2>Find a car</h2><p class="muted" style="margin:4px 0 16px">Prices per day in UGX. Every listing is verified.</p>
+    <div class="two">
+      <select onchange="setFilter('city',this.value)" aria-label="Filter by city"><option value="">All cities</option>${CITIES.map(c => `<option ${f.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select onchange="setFilter('type',this.value)" aria-label="Filter by type"><option value="">All types</option>${['Saloon','SUV','Van','4x4','Pickup'].map(t => `<option ${f.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    </div>
+    <div class="cars">${cars.length ? cars.map(c => carMini(c)).join('') : emptyState('No cars match', 'Try another city or car type.', `<button class="btn ghost sm" onclick="setFilter('city','');setFilter('type','')">Clear filters</button>`)}</div>`;
+}
+function openCar(id){
+  S.carId = id; S.tab = 'car'; S.anim = true; S.payMethod = 'mtn';
+  S.draft = {mode:'self', zone:'town', start:'2026-12-20', end:'2026-12-21', dest:'', pickup:'Kololo', pickupOther:''};
+  render();
+}
+function draftSet(k, v){
+  S.draft[k] = v;
+  if (k === 'start' && S.draft.end < v) S.draft.end = v;
+  if (k === 'mode' && v === 'self') S.draft.zone = 'town';
+  render();
+}
+function setPayMethod(m){ S.payMethod = m; render(); }
+function carView(){
+  const c = cById(S.carId), d = S.draft, q = quote(c, d), up = isUp(d), u = me();
+  const long = up && q.days > S.settings.upLimitDays;
+  const canBook = u.idVerified && (d.mode === 'driver' || permitValid(u));
+  const half = Math.ceil(q.total * S.settings.minPayPct / 100);
+  return `<button class="link" onclick="navTo('browse')">← Back to cars</button>
+    <div class="row" style="margin-top:12px;gap:16px"><div class="cimg" style="width:96px;height:96px;margin:0;flex:0 0 auto">${carIcon(c.type)}</div>
+      <div style="flex:1;min-width:0"><h2>${c.make}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${c.city}</span>${stars(c.rating)}</div>
+        <div class="row" style="gap:6px;margin-top:8px">${c.insured ? `<span class="trust">${icon('shield')} Insured</span>` : '<span class="tag warn">Not insured</span>'}${c.fleet ? '<span class="trust info">DriveShare fleet</span>' : ''}</div>
+      </div></div>
+    ${trustStrip}
+    <div class="split" style="margin-top:6px"><div class="card">
+      <h3>Your trip</h3>
+      <label>How will you drive?</label>
+      <select onchange="draftSet('mode', this.value)">
+        <option value="self" ${d.mode === 'self' ? 'selected' : ''}>Self-drive</option>
+        ${c.driverOk ? `<option value="driver" ${d.mode === 'driver' ? 'selected' : ''}>With a DriveShare driver</option>` : ''}
+      </select>
+      ${d.mode === 'driver' ? `<label>Trip type</label>
+      <select onchange="draftSet('zone', this.value)">
+        <option value="town" ${d.zone === 'town' ? 'selected' : ''}>In town (Kampala, Entebbe)</option>
+        ${c.upOk ? `<option value="upcountry" ${up ? 'selected' : ''}>Upcountry</option>` : ''}
+      </select>` : ''}
+      <div class="two">
+        <div><label>Pickup date</label><input type="date" min="${TODAY}" value="${d.start}" onchange="draftSet('start', this.value)"></div>
+        <div><label>Return date</label><input type="date" min="${d.start}" value="${d.end}" onchange="draftSet('end', this.value)"></div>
+      </div>
+      <p class="hint">Each calendar date counts as a day. Taken Monday, returned Tuesday is 2 days.</p>
+      <label>Pickup point</label>
+      <select onchange="draftSet('pickup', this.value)">${PICKUPS.map(p => `<option ${d.pickup === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
+      ${d.pickup === 'Other' ? `<input value="${d.pickupOther}" placeholder="Type the pickup place" onchange="draftSet('pickupOther', this.value)">` : ''}
+      ${up ? `<label>Destination</label><input value="${d.dest}" placeholder="e.g. Jinja" onchange="draftSet('dest', this.value)">` : ''}
+      ${long ? `<div class="notice">Upcountry trips longer than ${S.settings.upLimitDays} days need our approval. We'll call you on +${u.phone}.</div>` : ''}
+    </div>
+    <div class="card"><h3>Price</h3>
+      <div class="line"><span>Car, ${q.days} day(s)</span><span>${ugx(q.rent)}</span></div>
+      ${d.mode === 'driver' ? `<div class="line"><span>Driver, ${q.days} day(s)</span><span>${ugx(q.driveDay)}</span></div>` : ''}
+      ${q.night ? `<div class="line"><span>Driver overnight, ${q.nights} night(s)</span><span>${ugx(q.night)}</span></div>` : ''}
+      <div class="line"><span>Refundable deposit</span><span>${ugx(DEPOSIT)}</span></div>
+      <div class="line total"><span>Total</span><span>${ugx(q.total + DEPOSIT)}</span></div>
+      <p class="muted" style="margin:10px 0 14px">Pay at least ${S.settings.minPayPct}% (${ugx(half)}) to confirm. Free cancellation up to 48h before pickup.</p>
+      ${!u.idVerified ? `<p class="muted" style="margin-bottom:10px">Add your ID in Account to book.</p>` : ''}
+      ${d.mode === 'self' && !permitValid(u) ? `<p class="muted" style="margin-bottom:10px">Self-drive needs a valid permit in Account.</p>` : ''}
+      <button class="btn dark block" ${canBook ? '' : 'disabled'} onclick="book('${c.id}')">Request booking</button>
+    </div></div>`;
+}
+function book(cid){
+  const c = cById(cid), d = S.draft, u = me();
+  if (!u.idVerified){ S.msg = 'Please add your ID in Account before you book.'; return render(); }
+  if (d.mode === 'self' && !permitValid(u)){ S.msg = 'Self-drive needs a valid driving permit in Account.'; return render(); }
+  if (d.end < d.start){ S.msg = 'The return date cannot be before the pickup date.'; return render(); }
+  if (isUp(d) && !d.dest.trim()){ S.msg = 'Add a destination for an upcountry trip.'; return render(); }
+  const q = quote(c, d);
+  const b = Object.assign({id:'b' + (++S.seq), ref:nextRef(), carId:cid, hirerId:u.id, mode:d.mode, zone:d.zone, start:d.start, end:d.end,
+    dest:d.dest, pickup:pickupText(d), status:'requested', driverId:null, paid:0}, q);
+  S.bookings.push(b);
+  log(u.name + ' requested ' + c.make + ' (' + modeText(b) + ')');
+  S.msg = isLong(b) ? 'Request sent. This is a long upcountry trip — we will call you on +' + u.phone + '.' : 'Request sent. The owner usually replies within 2 hours.';
+  S.tab = 'trips'; S.carId = null; S.anim = true; S.pop = true; render();
+}
+function payOptions(b){
+  const m = S.settings.minPayPct;
+  return [m, ...[75, 100].filter(p => p > m)].map(p => `<option value="${p}">${p}% (${ugx(Math.round(b.total * p / 100))})</option>`).join('');
+}
+function payBk(id){
+  const b = S.bookings.find(x => x.id === id);
+  const pct = +document.getElementById('pp-' + id).value;
+  b.paid = Math.max(minPay(b), Math.round(b.total * pct / 100));
+  b.status = 'confirmed';
+  log(uById(b.hirerId).name + ' paid ' + ugx(b.paid) + ' for ' + cById(b.carId).make);
+  S.msg = 'Paid ' + ugx(b.paid) + '. Booking confirmed.'; render();
+}
+function payBalance(id){
+  const b = S.bookings.find(x => x.id === id);
+  b.paid = b.total; log('Balance paid for ' + cById(b.carId).make);
+  S.msg = 'Balance paid. Thank you.'; render();
+}
+function tripsView(){
+  const list = S.bookings.filter(b => b.hirerId === me().id);
+  if (!list.length) return `<h2>My trips</h2>${emptyState('No trips yet', 'Find a car in Kampala, Entebbe or Jinja and your trips will appear here.', `<button class="btn dark" onclick="navTo('browse')">Find a car</button>`)}`;
+  return `<h2>My trips</h2><p class="muted" style="margin:4px 0 16px">Every booking has a reference and a live status.</p><div>` + list.map(b => {
+    const c = cById(b.carId), bal = b.total - (b.paid || 0);
+    return `<div class="card">
+      <div class="row between"><b>${c.make}</b>${tag(b.status)}</div>
+      <p class="muted" style="margin-top:4px">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${b.days} day(s) · ${modeText(b)}${b.dest ? ' · ' + b.dest : ''}</p>
+      <p class="muted">Pickup ${b.pickup}${b.driverId ? ' · Driver: ' + uById(b.driverId).name + ' (+' + uById(b.driverId).phone + ')' : ''}</p>
+      <div class="muted" style="margin-top:6px;font-size:12.5px">${STATUS_HELP[b.status] || ''}</div>
+      ${b.status !== 'declined' && b.status !== 'cancelled' ? stepperFor(b) : ''}
+      <div class="line" style="margin-top:8px"><span>Total</span><b>${ugx(b.total + DEPOSIT)}</b></div>
+      <div class="line"><span>Paid so far</span><span>${ugx(b.paid || 0)}</span></div>
+      ${b.status === 'accepted' ? `<div class="row" style="margin-top:12px"><select id="pp-${b.id}" style="width:auto;margin:0">${payOptions(b)}</select></div>
+        <div class="pay-chips">
+          <button type="button" class="pay-chip ${S.payMethod==='mtn'?'on':''}" onclick="setPayMethod('mtn')"><span class="dot mtn"></span>MTN MoMo</button>
+          <button type="button" class="pay-chip ${S.payMethod==='airtel'?'on':''}" onclick="setPayMethod('airtel')"><span class="dot airtel"></span>Airtel Money</button>
+          <button type="button" class="pay-chip ${S.payMethod==='card'?'on':''}" onclick="setPayMethod('card')"><span class="dot card"></span>Card</button>
+        </div>
+        <button class="btn dark block" onclick="payBk('${b.id}')">Pay and confirm</button>` : ''}
+      ${['confirmed','driver_assigned','active'].includes(b.status) && bal > 0 ? `<div class="row" style="margin-top:12px"><span class="muted">Balance ${ugx(bal)}</span><button class="btn sm" onclick="payBalance('${b.id}')">Pay balance</button></div>` : ''}
+      <div class="row" style="margin-top:12px">
+        ${['requested','admin_review','accepted'].includes(b.status) ? `<button class="btn ghost sm" onclick="setBk('${b.id}','cancelled')">Cancel</button>` : ''}
+        ${PAID_STATES.includes(b.status) ? `<button class="btn ghost sm" onclick="openReceipt('${b.id}')">View receipt</button>` : ''}
+        ${['active','completed'].includes(b.status) ? `<button class="btn ghost sm" onclick="setBk('${b.id}','disputed')">Report an issue</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+/* ============ OWNER ============ */
+function carsView(){
+  const mine = S.cars.filter(c => c.ownerId === me().id), ok = me().idVerified;
+  return `<h2>My cars</h2><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carIcon(c.type)}</div>
+      <div class="row between"><b>${c.make}</b><span class="tag ${c.status === 'live' ? '' : 'warn'}">${c.status === 'live' ? 'Live' : 'Awaiting approval'}</span></div>
+      <div class="row between" style="margin-top:4px"><span class="muted">${c.city} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
+      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p></div>`).join('') : emptyState('No cars yet', 'List your first car and start earning.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
+    ${ok ? '' : `<div class="notice">Add your ID in Account before you list a car.</div>`}
+    <div class="card" id="addCarForm" style="max-width:580px"><h3>List a car</h3>
+      <form onsubmit="addCar(event)">
+        <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
+        <div class="two">
+          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
+          <div><label>Gearbox</label><select name="trans"><option>Automatic</option><option>Manual</option></select></div>
+          <div><label>Seats</label><input name="seats" type="number" min="2" value="5"></div>
+          <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
+        </div>
+        <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
+        <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
+        <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
+        <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
+        <label class="check"><input type="checkbox" name="upOk"> Allowed upcountry</label>
+        <button class="btn dark block" style="margin-top:8px" ${ok ? '' : 'disabled'}>Submit for approval</button>
+      </form></div>`;
+}
+function listCarView(){
+  return `<button class="link" onclick="navTo('home')">← Back</button>
+    <h2 style="margin-top:12px">List your car</h2>
+    <p class="muted" style="margin:4px 0 20px;max-width:540px">Your listing goes live once we verify the logbook and insurance — usually within 24 hours. You'll get owner access at that point, then your dashboard, requests and earnings open up.</p>
+    <div class="card" style="max-width:580px">
+      <form onsubmit="addCar(event)">
+        <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
+        <div class="two">
+          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
+          <div><label>Gearbox</label><select name="trans"><option>Automatic</option><option>Manual</option></select></div>
+          <div><label>Seats</label><input name="seats" type="number" min="2" value="5"></div>
+          <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
+        </div>
+        <label>Daily rate (UGX)</label><input name="daily" type="number" min="50000" step="10000" value="150000" required>
+        <label class="check"><input type="checkbox" name="logbook" required> I have the logbook and number plate</label>
+        <label class="check"><input type="checkbox" name="insured"> The car is insured</label>
+        <label class="check"><input type="checkbox" name="driverOk" checked> A DriveShare driver may drive this car</label>
+        <label class="check"><input type="checkbox" name="upOk"> Allowed upcountry</label>
+        <button class="btn dark block" style="margin-top:8px">Submit for approval</button>
+      </form>
+    </div>`;
+}
+function addCar(e){
+  e.preventDefault(); const f = e.target, u = me();
+  S.cars.push({id:'c' + (++S.seq), ownerId:u.id, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
+    seats:+f.seats.value, city:f.city.value, daily:+f.daily.value, driverOk:f.driverOk.checked, upOk:f.upOk.checked,
+    insured:f.insured.checked, status:'pending', rating:{score:0, count:0}});
+  if (!u.roles.includes('owner')) u.ownerApplied = 'pending';
+  log(u.name + ' listed ' + f.make.value.trim() + ' for approval');
+  S.msg = u.ownerApplied === 'pending'
+    ? 'Car submitted. We will review and grant you owner access within 24h.'
+    : 'Car sent for approval. Our team will check its documents.';
+  S.tab = 'home'; S.anim = true; render(); return false;
+}
+function requestsView(){
+  const bks = S.bookings.filter(b => cById(b.carId).ownerId === me().id);
+  return `<h2>Requests</h2><div class="card" style="margin-top:16px">${bks.length ? bks.map(reqCard).join('') : emptyState('No booking requests yet', 'When a hirer requests one of your cars, it will appear here.')}</div>`;
+}
+function earnView(){
+  const rows = S.bookings.filter(b => PAID_STATES.includes(b.status) && cById(b.carId).ownerId === me().id);
+  const gross = rows.reduce((s, b) => s + b.rent, 0), net = rows.reduce((s, b) => s + ownerNet(b), 0);
+  return `<h2>Earnings</h2>
+    <div class="card" style="margin-top:16px"><div class="muted">Your earnings</div><h1 style="font-size:36px;margin:6px 0">${ugx(net)}</h1>
+      <p class="muted">Car rental ${ugx(gross)} minus DriveShare's ${S.settings.commission}% share. Paid out weekly. Driver fees go to the driver service.</p></div>
+    <div class="card">${rows.length ? rows.map(b => `<div class="line"><span>${cById(b.carId).make} · ${fmtDate(b.start)}</span><span>${ugx(ownerNet(b))}</span></div>`).join('') : emptyState('Nothing earned yet', 'Completed trips will appear here.')}</div>`;
+}
+
+/* ============ DRIVER ============ */
+function driveView(){
+  const u = me();
+  if (u.driverStatus !== 'approved') return `<h2>My trips</h2>` + pendingDriverCard(u);
+  const list = S.bookings.filter(b => b.driverId === u.id);
+  return `<h2>My trips</h2><p class="muted" style="margin:4px 0 16px">DriveShare assigns your trips. Check WhatsApp too.</p>
+    <div class="card">${list.length ? list.map(tripDriverCard).join('') : emptyState('No trips assigned yet', 'New trips will appear here when an owner confirms a booking.')}</div>`;
+}
+function driverEarnView(){
+  const done = S.bookings.filter(b => b.driverId === me().id && b.status === 'completed');
+  const total = done.reduce((s, b) => s + driverPay(b), 0);
+  return `<h2>Earnings</h2>
+    <div class="card" style="margin-top:16px"><div class="muted">Earned from completed trips</div><h1 style="font-size:36px;margin:6px 0">${ugx(total)}</h1>
+      <p class="muted">Paid out weekly to your mobile money number.</p></div>
+    <div class="card">${done.length ? done.map(b => `<div class="line"><span>${cById(b.carId).make} · ${fmtDate(b.start)}</span><span>${ugx(driverPay(b))}</span></div>`).join('') : emptyState('No completed trips yet', 'Completed trips will appear here.')}</div>`;
+}
+function submitAsk(e){
+  e.preventDefault(); const f = e.target, u = me();
+  u.askTown = +f.town.value; u.askUp = +f.up.value; u.askStatus = 'pending';
+  log(u.name + ' sent a driver rate ask');
+  S.msg = 'Ask sent. We will approve it or suggest a rate.'; render(); return false;
+}
+function acceptCounter(){ const u = me(); u.rateTown = u.counterTown; u.rateUp = u.counterUp; u.askStatus = 'approved'; S.msg = 'Rates accepted. You can now be assigned trips.'; render(); }
+function declineCounter(){ me().askStatus = 'none'; S.msg = 'You can send a new ask.'; render(); }
+
+/* ============ ADMIN ACTIONS ============ */
+function approveView(){
+  return `<h2>Approvals</h2><div style="margin-top:16px" class="split"><div>${approvalsBlock()}</div><div>${assignBlock()}</div></div>`;
+}
+function approveCar(id){
+  const c = cById(id), owner = uById(c.ownerId);
+  c.status = 'live';
+  if (!owner.roles.includes('owner')) owner.roles.push('owner');
+  if (owner.ownerApplied === 'pending') owner.ownerApplied = 'active';
+  log('Admin approved ' + c.make + ' — ' + owner.name + ' is now an owner');
+  S.msg = 'Car approved. ' + owner.name + ' now has owner access.';
+  render();
+}
+function approveDriver(id){ uById(id).driverStatus = 'approved'; log('Admin approved driver ' + uById(id).name); S.msg = 'Driver approved.'; render(); }
+function approveAsk(id){ const u = uById(id); u.rateTown = u.askTown; u.rateUp = u.askUp; u.askStatus = 'approved'; log('Admin approved rates for ' + u.name); S.msg = 'Rates approved.'; render(); }
+function counterAsk(id){
+  const t = +document.getElementById('ct-' + id).value, p = +document.getElementById('cu-' + id).value;
+  if (!t || !p){ S.msg = 'Please enter both a town and an upcountry rate.'; return render(); }
+  const u = uById(id); u.counterTown = t; u.counterUp = p; u.askStatus = 'countered';
+  S.msg = 'Suggestion sent to ' + u.name + '.'; render();
+}
+function approveTrip(id){ S.bookings.find(x => x.id === id).status = 'accepted'; log('Admin approved long upcountry trip'); S.msg = 'Trip approved. The hirer can pay now.'; render(); }
+function resolveDispute(id){ S.bookings.find(x => x.id === id).status = 'completed'; log('Admin resolved an issue'); S.msg = 'Issue marked resolved.'; render(); }
+function applyUsername(id){
+  const s = S.support.find(x => x.id === id);
+  if (S.users.some(u => u.username === s.wanted)){ S.msg = 'That username is already taken.'; return render(); }
+  uById(s.userId).username = s.wanted; s.status = 'done'; log('Admin changed a username'); S.msg = 'Username changed.'; render();
+}
+function dismissSupport(id){ S.support.find(x => x.id === id).status = 'done'; S.msg = 'Request dismissed.'; render(); }
+function assignDriver(bid){
+  const b = S.bookings.find(x => x.id === bid), sel = document.getElementById('as-' + bid);
+  if (!sel || !sel.value){ S.msg = 'No approved driver is available yet.'; return render(); }
+  b.driverId = sel.value; b.status = 'driver_assigned';
+  log(uById(b.driverId).name + ' assigned to ' + cById(b.carId).make);
+  S.msg = 'Driver assigned.'; render();
+}
+function acceptBk(id){
+  const b = S.bookings.find(x => x.id === id);
+  if (isLong(b)){ b.status = 'admin_review'; log('Long upcountry trip sent to admin'); S.msg = 'Accepted. This long trip needs DriveShare approval — we will call you.'; }
+  else { b.status = 'accepted'; log('Booking accepted for ' + cById(b.carId).make); S.msg = 'Accepted. The hirer can now pay.'; }
+  render();
+}
+function confirmAsOwner(id){
+  const b = S.bookings.find(x => x.id === id); if (!b) return;
+  const c = cById(b.carId), owner = uById(c.ownerId);
+  if (isLong(b)){ b.status = 'admin_review'; S.msg = 'Confirmed on owner\'s behalf. Long trip still needs your final approval.'; }
+  else { b.status = 'accepted'; S.msg = 'Confirmed on owner\'s behalf. Hirer can now pay.'; }
+  log('Admin confirmed ' + c.make + ' for ' + owner.name);
+  render();
+}
+function setBk(id, status){
+  const b = S.bookings.find(x => x.id === id);
+  b.status = status; log(cById(b.carId).make + ': ' + (STATUS[status]||status).toLowerCase());
+  S.msg = 'Updated: ' + (STATUS[status]||status); render();
+}
+function bookingsView(){
+  return `<h2>All bookings</h2><p class="muted" style="margin:4px 0 16px">If the owner is offline, call them and confirm on their behalf.</p>
+    <div class="card">${S.bookings.map(b => {
+    const c = cById(b.carId), h = uById(b.hirerId), owner = uById(c.ownerId);
+    return `<div class="item"><div><b>${c.make}</b> <span class="muted" style="font-family:ui-monospace,monospace;font-size:11.5px">${b.ref || ''}</span>
+      <div class="muted">${h.name} · ${fmtDate(b.start)} to ${fmtDate(b.end)} · ${modeText(b)} · Pickup ${b.pickup}</div>
+      <div class="muted" style="font-size:12px">Owner: ${owner.name} (+${owner.phone})</div></div>
+      <div class="row between"><div>${tag(b.status)}</div><div class="muted">${ugx(b.total)} · Paid ${ugx(b.paid || 0)}</div></div>
+      ${b.status === 'requested' ? `<div class="row">
+        <a class="btn ghost sm" href="tel:+${owner.phone}">Call owner</a>
+        <button class="btn sm" onclick="confirmAsOwner('${b.id}')">Confirm on behalf</button>
+      </div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+}
+function usersView(){
+  return `<h2>Users</h2><div class="card" style="margin-top:16px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px">
+    <tr style="color:var(--muted);font-weight:500"><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Name</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Phone</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Roles</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">ID</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Permit</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Driver</th></tr>
+    ${S.users.map(u => `<tr><td style="padding:12px 8px;border-bottom:1px solid var(--line)"><b>${u.name}</b><div class="muted">@${u.username}</div></td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)"><a href="tel:+${u.phone}" style="color:var(--green)">+${u.phone}</a></td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.roles.map(r => LABEL[r]).join(', ')}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.idVerified ? '<span class="tag">Verified</span>' : '<span class="tag bad">Missing</span>'}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.permit && u.permit.ok ? (permitValid(u) ? '<span class="tag">To ' + u.permit.expiry + '</span>' : '<span class="tag bad">Expired</span>') : '<span class="muted">None</span>'}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.driverStatus || '-'}</td></tr>`).join('')}
+  </table></div>`;
+}
+function settingsView(){
+  const s = S.settings;
+  return `<h2>Platform settings</h2><div class="card" style="margin-top:16px;max-width:580px"><form onsubmit="saveSettings(event)">
+    <label>DriveShare share of car rental (%)</label><input name="commission" type="number" min="0" max="100" value="${s.commission}">
+    <label>Driver, in town (UGX per day)</label><input name="townDriver" type="number" value="${s.townDriver}">
+    <label>Driver, upcountry (UGX per day)</label><input name="upDriver" type="number" value="${s.upDriver}">
+    <label>Driver overnight allowance (UGX per night)</label><input name="overnight" type="number" value="${s.overnight}">
+    <label>Upcountry trips longer than this need approval (days)</label><input name="upLimitDays" type="number" min="1" value="${s.upLimitDays}">
+    <label>Minimum payment to confirm (%)</label><input name="minPayPct" type="number" min="1" max="100" value="${s.minPayPct}">
+    <button class="btn dark block" style="margin-top:6px">Save settings</button>
+  </form></div>`;
+}
+function saveSettings(e){
+  e.preventDefault(); const f = e.target;
+  S.settings = {commission:+f.commission.value, townDriver:+f.townDriver.value, upDriver:+f.upDriver.value,
+    overnight:+f.overnight.value, upLimitDays:+f.upLimitDays.value, minPayPct:+f.minPayPct.value};
+  log('Admin updated settings'); S.msg = 'Settings saved. New bookings use these values.'; render(); return false;
+}
+
+/* ============ ACCOUNT ============ */
+function profileView(){
+  const u = me();
+  return `<h2>${u.name}</h2><p class="muted">@${u.username} · +${u.phone} · ${u.city || ''}${u.joined ? ' · Joined ' + u.joined : ''}</p>
+    <div class="split" style="margin-top:18px"><div>
+      <div class="card"><h3>ID verification</h3>
+        ${u.idVerified ? `<div class="line"><span>${u.idType}</span><span class="tag">Verified</span></div>` :
+          `<form onsubmit="submitId(event)">
+            <label>ID type</label><select name="idType"><option>National ID</option><option>Passport</option><option>Refugee ID</option><option>Work permit</option></select>
+            <label>ID number</label><input name="idNumber" required>
+            <button class="btn dark block">Submit ID</button></form>`}
+      </div>
+      <div class="card"><h3>Driving permit</h3>
+        ${u.permit && u.permit.ok ? `<div class="line"><span>Valid until</span><span class="tag ${permitValid(u) ? '' : 'bad'}">${fmtDate(u.permit.expiry)}${permitValid(u) ? '' : ' (expired)'}</span></div>` : ''}
+        <form onsubmit="submitPermit(event)">
+          <label>Permit expiry date</label><input name="expiry" type="date" required>
+          <button class="btn ghost block">Save permit</button></form>
+        <p class="hint" style="margin:10px 0 0">Needed only for self-drive.</p>
+      </div></div><div>
+      <div class="card"><h3>Roles</h3><p class="muted" style="margin-bottom:12px">One account, several roles.</p>
+        <div class="row">
+        ${!hasRole('owner') ? `<button class="btn dark sm" onclick="addRole('owner')">List my car</button>` : ''}
+        ${!hasRole('driver') ? `<button class="btn dark sm" onclick="addRole('driver')">Apply to be a driver</button>` : ''}
+        </div>
+        ${hasRole('driver') ? `<p class="muted">Driver status: ${u.driverStatus}</p>` : ''}
+      </div>
+      <div class="card"><h3>Username</h3><p class="muted" style="margin-bottom:12px">Usernames cannot be changed directly. Request a change through support.</p>
+        <form onsubmit="requestUsername(event)"><input name="wanted" placeholder="New username" aria-label="New username"><button class="btn ghost block">Ask support</button></form></div>
+      <button class="btn ghost" onclick="logout()">Log out</button>
+    </div></div>`;
+}
+
+/* ============ BOOTSTRAP ============ */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){
+    if (S.receiptId) closeReceipt();
+    else if (S.policy) closePolicy();
+    else if (S.bellOpen || S.acctOpen){ closeMenus(); render(); }
+  }
+});
+document.addEventListener('click', e => {
+  if (!(S.bellOpen || S.acctOpen)) return;
+  const t = e.target;
+  if (t.closest('.bell') || t.closest('.acct') || t.closest('.bell-menu') || t.closest('.acct-menu')) return;
+  closeMenus(); render();
+});
+
+// --- BOOT / RESTORE SESSION ---
+const savedSession = localStorage.getItem('ds_session');
+if (savedSession) {
+  const user = S.users.find(u => u.id === savedSession);
+  if (user) { S.me = user.id; S.role = user.roles[0]; }
+}
+render();
+</script>
+</body>
+</html>
