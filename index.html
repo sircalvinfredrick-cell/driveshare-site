@@ -330,6 +330,49 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .demo .row{margin-top:12px}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+
+/* ===== v3 orange palette & dark mode fix ===== */
+:root{
+  --side:#0D0101; --side-2:#1F1717; --ink:#1A1616;
+  --accent:#FF5D00;
+  --green:#FF5D00; --green-2:#FF7A2E; --lime:#FF5D00;
+  --bg:#FFFAFA; --card:#FFFFFF; --muted:#736C69; --line:#E8E2DF; --soft:#F4F0EE;
+  --hero-lead:#D4C9C5;
+}
+html[data-theme="dark"]{
+  --side:#050203; --side-2:#160F0D; --ink:#FFFAFA;
+  --accent:#FF7A2E;
+  --green:#FF7A2E; --green-2:#FF9548; --lime:#FF7A2E;
+  --bg:#0D0808; --card:#1A1212; --muted:#A69C99; --line:#312424; --soft:#241A18;
+  --success:#4fd18d; --success-bg:#10261b;
+  --warn:#f0b74a; --warn-bg:#2a2011;
+  --bad:#ff8a6b; --bad-bg:#2a1410;
+  --info:#7cb8ff; --info-bg:#0f1e33;
+  --hero-lead:#C9C0BD;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .acct-menu,
+html[data-theme="dark"] .bell-menu,
+html[data-theme="dark"] .receipt,
+html[data-theme="dark"] .modal{
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 6px 16px rgba(0,0,0,.4);
+}
+html[data-theme="dark"] .nvpill{ background: var(--soft); }
+html[data-theme="dark"] .nvpill::before{ box-shadow: 8px 8px 0 8px var(--soft); }
+html[data-theme="dark"] .nvpill::after{ box-shadow: 8px -8px 0 8px var(--soft); }
+.me small{ color:#B0A5A0; }
+.nv{ color:#C9C0BD; }
+.footer{ color:#B0A5A0; }
+.footer a{ color: var(--accent); }
+.btn{ color:#fff; }
+.btn.dark{ color: var(--card); }
+.btn:hover{ box-shadow: 0 8px 20px rgba(255,93,0,.35); }
+.btn:not(.dark):not(.outline) .rip{ background: rgba(255,255,255,.4); }
+.mark,.av,.paychip,.logo i,.toast .tk{ color:#fff; }
+.icon-btn{ background:none; border:0; color:var(--ink); width:40px; height:40px; border-radius:50%; display:grid; place-items:center; cursor:pointer; transition:background .2s; }
+.icon-btn:hover{ background: var(--soft); }
+.icon-btn .ic{ width:18px; height:18px; }
 </style>
 </head>
 <body>
@@ -678,7 +721,7 @@ function addRole(r){
 }
 function toggleOnline(){ const u = me(); u.online = !u.online; S.msg = u.online ? 'You are online and can receive trips.' : 'You are offline.'; render(); }
 
-/* ============ THEME, MENUS, CMDK ============ */
+/* ============ THEME, MENUS ============ */
 function toggleTheme(){
   const next = isDark() ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
@@ -696,39 +739,6 @@ function goNotif(id){
   if (n.tab) navTo(n.tab); else render();
 }
 function markAllRead(){ S.notifications.forEach(n => n.unread = false); S.msg = 'All notifications marked as read.'; closeMenus(); render(); }
-
-function openCmdk(){ S.cmdk.open = true; S.cmdk.q = ''; closeMenus(); render(); }
-function closeCmdk(){ if (S.cmdk.open){ S.cmdk.open = false; render(); } }
-function cmdkSet(v){ S.cmdk.q = v; render(); }
-function cmdkResults(){
-  const q = (S.cmdk.q || '').toLowerCase().trim();
-  const out = [];
-  curTabs().forEach(([k, l]) => {
-    if (!q || l.toLowerCase().includes(q)) out.push({label:l, kind:'Navigate', icon:'home', action:() => navTo(k)});
-  });
-  S.cars.filter(c => c.status === 'live').forEach(c => {
-    if (!q || c.make.toLowerCase().includes(q)) out.push({label:c.make, kind:'Car · ' + c.city, icon:'car', action:() => openCar(c.id)});
-  });
-  if (!q || 'theme dark light'.includes(q)) out.push({label: isDark() ? 'Switch to light mode' : 'Switch to dark mode', kind:'Action', icon: isDark() ? 'sun' : 'moon', action: toggleTheme});
-  if (!q || 'logout sign out'.includes(q)) out.push({label:'Log out', kind:'Action', icon:'logout', action: logout});
-  return out.slice(0, 10);
-}
-function cmdkRun(i){
-  const r = S._cmdkResults && S._cmdkResults[i];
-  if (!r) return;
-  S.cmdk.open = false;
-  r.action();
-}
-function renderCmdk(){
-  if (!S.cmdk.open) return '';
-  const results = cmdkResults();
-  S._cmdkResults = results;
-  const empty = '<p class="empty" style="text-align:center;padding:20px">No results.</p>';
-  return `<div class="cmdk-overlay" onclick="if(event.target===this)closeCmdk()"><div class="cmdk" role="dialog" aria-modal="true" aria-label="Search and commands">
-    <input id="cmdk-input" placeholder="Search pages, cars, actions…" value="${S.cmdk.q.replace(/"/g,'&quot;')}" oninput="cmdkSet(this.value)">
-    <div class="cmdk-list">${results.length ? results.map((r, i) => `<button class="cmdk-item" onclick="cmdkRun(${i})">${icon(r.icon)}<div style="flex:1"><div>${r.label}</div><div class="muted" style="font-size:11.5px">${r.kind}</div></div></button>`).join('') : empty}</div>
-  </div></div>`;
-}
 
 /* ============ RECEIPT, POLICY ============ */
 function openReceipt(id){ S.receiptId = id; render(); }
@@ -800,7 +810,7 @@ function buildShell(){
         <div class="topbar">
           <div class="crumb" id="crumb"></div>
           <div class="tb-right">
-            <button class="search-hint" onclick="openCmdk()" aria-label="Search"><span>${icon('search')} Search</span><kbd>⌘K</kbd></button>
+            <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle theme">${icon(isDark() ? 'sun' : 'moon')}</button>
             <div style="position:relative" id="bellWrap"></div>
             <div class="roles" id="roles"></div>
             <div class="acct" id="acct"></div>
@@ -846,7 +856,6 @@ function fillTopMenus(){
       </div>
       <button class="acct-item" onclick="closeMenus();navTo('profile')">${icon('user')} Account</button>
       <button class="acct-item" onclick="toggleTheme()">${icon(isDark() ? 'sun' : 'moon')} ${isDark() ? 'Light' : 'Dark'} mode</button>
-      <button class="acct-item" onclick="closeMenus();openCmdk()">${icon('search')} Search <kbd style="margin-left:auto;font-size:10px;padding:2px 6px;background:var(--soft);border-radius:4px;font-family:inherit">⌘K</kbd></button>
       <div style="height:1px;background:var(--line);margin:6px 0"></div>
       <button class="acct-item" onclick="logout()" style="color:var(--bad)">${icon('logout')} Log out</button>
     </div>` : '');
@@ -861,6 +870,7 @@ function syncNav(pop){
   document.getElementById('crumb').textContent = LABEL[S.role] + ' · ' + tabs[idx][1];
   document.getElementById('mename').textContent = me().name;
   document.getElementById('meuser').textContent = '@' + me().username;
+  const tb = document.getElementById('themeBtn'); if (tb) tb.innerHTML = icon(isDark() ? 'sun' : 'moon');
   fillTopMenus();
   if (pop) document.querySelectorAll('#nvlist .nv.on .ic, #bnav .bn.on .ic').forEach(ic => { ic.classList.remove('pop'); void ic.getBoundingClientRect(); ic.classList.add('pop'); });
 }
@@ -885,10 +895,7 @@ function render(){
     return;
   }
   const portal = document.getElementById('portal');
-  portal.innerHTML = renderCmdk() + renderReceipt() + renderPolicy();
-  if (S.cmdk.open){
-    setTimeout(() => { const i = document.getElementById('cmdk-input'); if (i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30);
-  }
+  portal.innerHTML = renderReceipt() + renderPolicy();
 }
 function _render(){
   const app = document.getElementById('app');
@@ -1497,10 +1504,8 @@ function profileView(){
 
 /* ============ BOOTSTRAP ============ */
 document.addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')){ e.preventDefault(); if (me()) openCmdk(); }
-  else if (e.key === 'Escape'){
-    if (S.cmdk.open) closeCmdk();
-    else if (S.receiptId) closeReceipt();
+  if (e.key === 'Escape'){
+    if (S.receiptId) closeReceipt();
     else if (S.policy) closePolicy();
     else if (S.bellOpen || S.acctOpen){ closeMenus(); render(); }
   }
