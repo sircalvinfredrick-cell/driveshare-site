@@ -331,6 +331,13 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .gal-th button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;width:68px;height:52px;flex:0 0 auto;cursor:pointer;background:var(--soft);opacity:.7}
 .gal-th button.on{border-color:var(--green);opacity:1}
 .gal-th img{width:100%;height:100%;object-fit:cover}
+
+.bdg{font-style:normal;background:var(--green);color:#fff;border-radius:999px;font-size:11px;font-weight:700;min-width:19px;height:19px;line-height:19px;padding:0 6px;text-align:center;margin-left:auto;margin-right:14px}
+.bn{position:relative;flex:1 0 62px}
+.bn .bdg{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:17px;height:17px;line-height:17px;font-size:10px}
+.bottom{overflow-x:auto}
+.nvlist.scroll{overflow-y:auto;max-height:calc(100vh - 190px)}
+.sec-h{margin:30px 0 12px;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
 </style>
 </head>
 <body>
@@ -539,6 +546,7 @@ function stats(items){
   }).join('')}</div>`;
 }
 function dashHead(){
+  if (S._nh) return '';
   const h = new Date().getHours(), p = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
   const d = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
   return `<p class="muted">${d}</p><h2>Good ${p}, ${firstName()}</h2>`;
@@ -675,7 +683,34 @@ async function checkPassword(u, pw){
   if (!u.pwHash || !u.pwSalt) return false;
   return (await hashPw(pw, unb64(u.pwSalt))) === u.pwHash;
 }
-function loginAs(id){ S.me = id; S.role = null; S.tab = 'home'; S.page = 'home'; S.anim = true; S.pop = true; try{localStorage.setItem('ds_session',id);}catch(e){} closeMenus(); render(); }
+function loginAs(id, tab){ S.me = id; S.role = null; S.tab = tab || 'home'; S.page = 'home'; S.anim = true; S.pop = true; try{localStorage.setItem('ds_session',id);}catch(e){} closeMenus(); render(); }
+async function changePassword(e){
+  e.preventDefault(); const f = e.target, u = me();
+  if (!(await checkPassword(u, f.current.value))){ S.msg = 'That current password is not right.'; render(); return false; }
+  if (f.next.value.length < 8){ S.msg = 'Please use a new password of at least 8 characters.'; render(); return false; }
+  if (f.next.value !== f.again.value){ S.msg = 'Please type the same new password twice.'; render(); return false; }
+  if (f.next.value === f.current.value){ S.msg = 'Please choose a password different from your current one.'; render(); return false; }
+  await setPassword(u, f.next.value); delete u.mustChange; log(u.name + ' changed their password');
+  S.msg = 'Password changed.'; render(); return false;
+}
+async function resetPassword(id){
+  if (!hasRole('admin')) return;
+  const u = uById(id); if (!u) return;
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let t = '';
+  crypto.getRandomValues(new Uint8Array(8)).forEach(x => { t += chars[x % chars.length]; });
+  await setPassword(u, t); u.mustChange = true; delete u.locked; log('Admin reset the password for ' + u.name);
+  render();
+  window.prompt('Temporary password for ' + u.name + '. Copy it and send it on WhatsApp. They will be asked to choose a new one.', t);
+}
+function toggleAdmin(id){
+  if (!hasRole('admin')) return;
+  const u = uById(id); if (!u || u.id === S.me) return;
+  const on = u.roles.includes('admin');
+  if (!confirm((on ? 'Remove admin access from ' : 'Give admin access to ') + u.name + '?')) return;
+  u.roles = on ? u.roles.filter(r => r !== 'admin') : u.roles.concat('admin');
+  if (!u.roles.length) u.roles = ['hirer'];
+  log('Admin ' + (on ? 'removed admin from ' : 'made admin ') + u.name); S.msg = on ? 'Admin access removed.' : 'Admin access granted.'; render();
+}
 async function login(e){
   e.preventDefault();
   const un = e.target.username.value.trim().toLowerCase();
@@ -703,11 +738,14 @@ async function signup(e){
   const u = {id:'u' + (++S.seq), username:un, name:f.name.value.trim(), phone, roles:['hirer'], city:f.city.value,
     idVerified:hasId, idType: hasId ? f.idType.value : '', permit:{ok:false, expiry:''}, rating:{score:0, count:0}, joined:String(_now.getFullYear())};
   await setPassword(u, f.password.value);
-  if (!DEMO && !S.users.some(x => x.roles.includes('admin'))) u.roles = ['admin', 'hirer']; // first account on a fresh install
   S.users.push(u);
   log(u.name + ' joined DriveShare');
   S.msg = hasId ? 'Welcome, ' + u.name + '.' : 'Welcome, ' + u.name + '. Add a valid ID in Account before you book.';
-  loginAs(u.id); return false;
+  const intent = f.intent ? f.intent.value : 'hire';
+  let tab = 'browse';
+  if (intent === 'list'){ u.ownerApplied = 'listing'; tab = 'listCar'; }
+  else if (intent === 'drive'){ u.roles.push('driver'); u.driverStatus = 'pending'; u.askStatus = 'none'; tab = 'home'; log(u.name + ' applied to be a driver'); }
+  loginAs(u.id, tab); return false;
 }
 function submitId(e){
   e.preventDefault(); const f = e.target, u = me();
@@ -758,13 +796,18 @@ function toggleTheme(){
 function toggleBell(){ S.bellOpen = !S.bellOpen; S.acctOpen = false; render(); }
 function toggleAcct(){ S.acctOpen = !S.acctOpen; S.bellOpen = false; render(); }
 function closeMenus(){ S.bellOpen = false; S.acctOpen = false; }
+function notify(uid, text, tab){
+  S.notifications.unshift({id:'n' + (++S.seq), uid, text, time:new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), unread:true, tab});
+  if (S.notifications.length > 60) S.notifications.pop();
+}
+const myNotes = () => S.notifications.filter(n => !n.uid || n.uid === S.me);
 function goNotif(id){
   const n = S.notifications.find(x => x.id === id);
   if (!n) return;
   n.unread = false; closeMenus();
   if (n.tab) navTo(n.tab); else render();
 }
-function markAllRead(){ S.notifications.forEach(n => n.unread = false); S.msg = 'All notifications marked as read.'; closeMenus(); render(); }
+function markAllRead(){ myNotes().forEach(n => n.unread = false); S.msg = 'All notifications marked as read.'; closeMenus(); render(); }
 
 /* ============ RECEIPT, POLICY ============ */
 function openReceipt(id){ S.receiptId = id; render(); }
@@ -816,7 +859,30 @@ function renderPolicy(){
 
 /* ============ SHELL ============ */
 let shellUser = null, shellRole = null, navT = null;
-const curTabs = () => [...TABS[S.role], ['profile','Account','user']];
+const ROLE_ORDER = ['admin','owner','driver','hirer'];
+const TAB_ROLE = {browse:'hirer', trips:'hirer', cars:'owner', requests:'owner', earn:'owner', drive:'driver', dearn:'driver', approve:'admin', bookings:'admin', users:'admin', settings:'admin'};
+const ownsCars = u => S.cars.some(c => c.ownerId === u.id);
+function curTabs(){
+  const u = me(), has = r => u.roles.includes(r), both = has('owner') && has('driver');
+  const by = {
+    admin: has('admin') ? [['approve','Approvals','shield'],['bookings','Bookings','cal'],['users','Users','users'],['settings','Settings','sliders']] : [],
+    owner: (has('owner') || ownsCars(u) ? [['cars','My cars','car']] : []).concat(has('owner') ? [['requests','Requests','inbox'],['earn', both ? 'Owner earnings' : 'Earnings','chart']] : []),
+    driver: has('driver') ? [['drive','Driver trips','trips'],['dearn', both ? 'Driver earnings' : 'Earnings','chart']] : [],
+    hirer: has('hirer') ? [['browse','Find a car','search'],['trips','My trips','trips']] : []
+  };
+  return [['home','Home','home']].concat(...ROLE_ORDER.map(r => by[r]), [['profile','Account','user']]);
+}
+const adminWaiting = () => S.cars.filter(c => c.status === 'pending').length + S.users.filter(u => u.driverStatus === 'pending' || u.askStatus === 'pending').length
+  + S.bookings.filter(b => b.status === 'admin_review' || b.status === 'disputed').length + S.support.filter(x => x.status === 'open').length;
+function badgeFor(k){
+  const u = me(), car = b => cById(b.carId) || {};
+  if (k === 'trips') return S.bookings.filter(b => b.hirerId === u.id && b.status === 'accepted').length;
+  if (k === 'requests') return S.bookings.filter(b => car(b).ownerId === u.id && b.status === 'requested').length;
+  if (k === 'cars') return S.cars.filter(c => c.ownerId === u.id && c.status === 'changes').length;
+  if (k === 'drive') return S.bookings.filter(b => b.driverId === u.id && ['driver_assigned','active'].includes(b.status)).length;
+  if (k === 'approve') return u.roles.includes('admin') ? adminWaiting() : 0;
+  return 0;
+}
 
 function buildShell(){
   document.getElementById('app').innerHTML = `
@@ -851,23 +917,22 @@ function buildShell(){
 function fillNav(){
   const tabs = curTabs();
   document.getElementById('nvlist').innerHTML = `<div class="nvpill" id="pill"></div>` +
-    tabs.map(([k, l, ic]) => `<button class="nv" title="${l}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span></button>`).join('');
-  document.getElementById('bnav').innerHTML = tabs.map(([k, l, ic]) => `<button class="bn" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span></button>`).join('');
-  const r = document.getElementById('roles'), multi = me().roles.length > 1;
-  r.innerHTML = multi ? me().roles.map(x => `<button data-r="${x}" onclick="setRole('${x}')">${LABEL[x]}</button>`).join('') : '';
-  r.style.display = multi ? 'flex' : 'none';
+    tabs.map(([k, l, ic]) => `<button class="nv" title="${l}" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('');
+  document.getElementById('bnav').innerHTML = tabs.map(([k, l, ic]) => `<button class="bn" onclick="navTo('${k}')">${icon(ic)}<span>${l}</span><i class="bdg" data-k="${k}" hidden></i></button>`).join('');
+  const r = document.getElementById('roles'); r.innerHTML = ''; r.style.display = 'none';
+  document.getElementById('nvlist').classList.toggle('scroll', tabs.length > 8);
 }
 function fillTopMenus(){
   const bellWrap = document.getElementById('bellWrap');
   if (!bellWrap) return;
-  const unread = S.notifications.some(n => n.unread);
+  const unread = myNotes().some(n => n.unread);
   bellWrap.innerHTML = `<button class="bell" onclick="toggleBell()" aria-label="Notifications" aria-expanded="${S.bellOpen}">${icon('bell')}${unread ? '<span class="dot"></span>' : ''}</button>` +
     (S.bellOpen ? `<div class="bell-menu" role="menu">
       <div style="padding:8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
         <b style="font-size:13px">Notifications</b>
         <button class="link" onclick="markAllRead()" style="font-size:12px">Mark all read</button>
       </div>
-      ${S.notifications.length ? S.notifications.map(n => `<button class="acct-item" onclick="goNotif('${n.id}')">
+      ${myNotes().length ? myNotes().map(n => `<button class="acct-item" onclick="goNotif('${n.id}')">
         <span style="width:8px;height:8px;border-radius:50%;background:${n.unread ? 'var(--green)' : 'var(--line)'};flex:0 0 auto"></span>
         <div style="flex:1;text-align:left"><div style="font-size:13px">${esc(n.text)}</div><div class="muted" style="font-size:11.5px">${n.time}</div></div>
       </button>`).join('') : emptyState('All caught up', 'New notifications will appear here.')}
@@ -887,13 +952,14 @@ function fillTopMenus(){
     </div>` : '');
 }
 function syncNav(pop){
-  const tabs = curTabs(), key = S.tab === 'car' ? 'browse' : S.tab;
+  const tabs = curTabs(), key = S.tab === 'car' ? 'browse' : S.tab === 'listCar' ? 'cars' : S.tab;
   const idx = Math.max(0, tabs.findIndex(t => t[0] === key));
   document.querySelectorAll('#nvlist .nv').forEach((b, i) => b.classList.toggle('on', i === idx));
   document.querySelectorAll('#bnav .bn').forEach((b, i) => b.classList.toggle('on', i === idx));
   document.querySelectorAll('#roles button').forEach(b => b.classList.toggle('on', b.dataset.r === S.role));
   const pill = document.getElementById('pill'); if (pill) pill.style.transform = 'translateY(' + (idx * 66) + 'px)';
-  document.getElementById('crumb').textContent = LABEL[S.role] + ' · ' + tabs[idx][1];
+  document.getElementById('crumb').textContent = (TAB_ROLE[tabs[idx][0]] ? LABEL[TAB_ROLE[tabs[idx][0]]] + ' · ' : '') + tabs[idx][1];
+  document.querySelectorAll('.bdg').forEach(b => { const n = badgeFor(b.dataset.k); b.textContent = n || ''; b.hidden = !n; });
   document.getElementById('mename').textContent = me().name;
   document.getElementById('meuser').textContent = '@' + me().username;
   fillTopMenus();
@@ -934,12 +1000,13 @@ function _render(){
     const tabs = curTabs();
     if (!['car','listCar'].includes(S.tab) && !tabs.some(t => t[0] === S.tab)) S.tab = 'home';
     if (shellUser !== S.me || !document.getElementById('content')){ buildShell(); shellUser = S.me; shellRole = null; }
-    if (shellRole !== S.role || document.querySelectorAll('#nvlist .nv').length !== tabs.length){ fillNav(); shellRole = S.role; }
+    const sig = tabs.map(t => t[0] + t[1]).join('|'); if (shellRole !== sig){ fillNav(); shellRole = sig; }
     syncNav(pop);
     const idWarn = !me().idVerified ? `<div class="notice">Your ID is not verified yet — you can't book or list cars. <button class="link" onclick="navTo('profile')">Add it in Account</button></div>` : '';
+    const pwWarn = me().mustChange ? `<div class="notice">Please choose a new password. <button class="link" onclick="navTo('profile')">Change it in Account</button></div>` : '';
     const c = document.getElementById('content');
     c.className = 'content' + (anim ? ' anim' : '');
-    c.innerHTML = `<div class="page">${idWarn}${view()}</div>`;
+    c.innerHTML = `<div class="page">${pwWarn}${idWarn}${view()}</div>`;
   }
   if (m) toast(m);
   if (anim) { window.scrollTo(0, 0); countUp(); }
@@ -947,7 +1014,7 @@ function _render(){
   saveData();
 }
 function navTo(t){
-  const key = S.tab === 'car' ? 'browse' : S.tab;
+  const key = S.tab === 'car' ? 'browse' : S.tab === 'listCar' ? 'cars' : S.tab;
   if (t === key && S.tab !== 'car') return;
   S.tab = t; S.carId = null; S.receiptId = null; S.anim = true; closeMenus();
   syncNav(true);
@@ -1069,6 +1136,7 @@ function authView(){
             <label>Username</label><input name="username" autocomplete="username" required>
             <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
             <button class="btn dark block">Log in</button>
+            <p class="hint" style="margin:14px 0 0;text-align:center"><a href="https://wa.me/${WA}?text=${encodeURIComponent('Hello DriveShare, I forgot my password. My username is: ')}" target="_blank" rel="noopener" style="color:var(--green)">Forgot your password? Message support</a></p>
           </form>
         </div>
         <div class="p-signup">
@@ -1084,6 +1152,7 @@ function authView(){
               <button type="button" class="btn dark block" onclick="signupNext(this.form)">Continue</button>
             </div>
             <div class="st2">
+              <label>What brings you here?</label><select name="intent"><option value="hire">I want to hire a car</option><option value="list">I want to list my car</option><option value="drive">I want to drive for DriveShare</option></select>
               <label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select>
               <label>Do you have a valid ID?</label>
               <select name="hasId" onchange="this.form.idType.parentElement.hidden = this.value !== 'yes'">
@@ -1102,12 +1171,32 @@ function authView(){
 }
 
 /* ============ DASHBOARDS ============ */
+function attention(u){
+  const a = [], car = b => cById(b.carId) || {};
+  if (!u.idVerified) a.push(['Add your ID', 'Needed before you can book or list a car.', 'profile', 'Add ID']);
+  S.bookings.filter(b => b.hirerId === u.id && b.status === 'accepted').forEach(b => a.push(['Pay for ' + esc(car(b).make), 'The owner accepted. Pay to confirm your trip.', 'trips', 'Pay now']));
+  S.bookings.filter(b => car(b).ownerId === u.id && b.status === 'requested').forEach(b => a.push(['Reply to ' + esc((uById(b.hirerId) || {}).name), esc(car(b).make) + ' · ' + fmtDate(b.start) + ' to ' + fmtDate(b.end), 'requests', 'Review']));
+  S.cars.filter(c => c.ownerId === u.id && c.status === 'changes').forEach(c => a.push(['Update ' + esc(c.make), esc(c.note || 'Our team asked for changes.'), 'cars', 'Fix it']));
+  S.bookings.filter(b => b.driverId === u.id && b.status === 'driver_assigned').forEach(b => a.push(['Trip: ' + esc(car(b).make), fmtDate(b.start) + ' · Pickup ' + esc(b.pickup), 'drive', 'Open']));
+  if (u.roles.includes('admin') && adminWaiting()) a.push([adminWaiting() + ' item(s) waiting', 'Approvals and issues', 'approve', 'Open']);
+  return a;
+}
+function pendingOwnerHome(u){
+  const my = S.cars.filter(c => c.ownerId === u.id);
+  return `<div class="card"><div class="row between"><h3>Your listings</h3><button class="link" onclick="navTo('cars')">Manage</button></div>${my.map(c => `<div class="line"><div><b>${esc(c.make)}</b><div class="muted">${esc(c.city)} · ${ugx(c.daily)}/day</div></div>${carStatusTag(c)}</div>`).join('')}
+    <p class="muted" style="margin-top:12px">We usually review new cars within 24 hours. Requests and earnings open up once your first car is approved.</p></div>`;
+}
 function homeView(){
-  const u = me(), r = S.role;
-  if (r === 'hirer') return hirerHome(u);
-  if (r === 'owner') return ownerHome(u);
-  if (r === 'driver') return driverHome(u);
-  return adminHome();
+  const u = me(), multi = u.roles.length > 1 || ownsCars(u);
+  const fns = {admin:() => adminHome(), owner:() => ownerHome(u), driver:() => driverHome(u), hirer:() => hirerHome(u)};
+  const todo = attention(u);
+  let out = dashHead() + `<div class="card"><h3>Needs you now</h3>${todo.length ? todo.map(([t, sub, k, b]) => item(t, sub, `<button class="btn sm" onclick="navTo('${k}')">${b}</button>`)).join('') : '<p class="muted">Nothing is waiting. You are all caught up.</p>'}</div>`;
+  S._nh = true;
+  try {
+    if (!u.roles.includes('owner') && ownsCars(u)) out += `<h3 class="sec-h">Your cars</h3>` + pendingOwnerHome(u);
+    ROLE_ORDER.filter(r => u.roles.includes(r)).forEach(r => { out += (multi ? `<h3 class="sec-h">${LABEL[r]}</h3>` : '') + fns[r](); });
+  } finally { S._nh = false; }
+  return out;
 }
 function hirerHome(u){
   const mine = S.bookings.filter(b => b.hirerId === u.id);
@@ -1223,7 +1312,7 @@ function pendingDriverCard(u){
 }
 function approvalsBlock(){
   const items = [];
-  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button>`)));
+  S.cars.filter(c => c.status === 'pending').forEach(c => items.push(item('Car: ' + esc(c.make), `${ugx(c.daily)}/day · ${esc(uById(c.ownerId).name)} · ${c.insured ? 'Insured' : 'Not insured'}<div class="row" style="margin-top:8px;gap:6px">${(c.photos || []).length ? c.photos.map(p => `<img src="${esc(p)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:8px">`).join('') : '<span class="tag warn">No photos</span>'}</div>`, `<button class="btn sm" onclick="approveCar('${c.id}')">Approve</button><button class="btn ghost sm" onclick="rejectCar('${c.id}')">Request changes</button>`)));
   S.users.filter(u => u.driverStatus === 'pending').forEach(u => items.push(item('Driver: ' + esc(u.name), `@${esc(u.username)} · ${esc(u.city)}`, `<button class="btn sm" onclick="approveDriver('${u.id}')">Approve</button>`)));
   S.users.filter(u => u.askStatus === 'pending').forEach(u => items.push(item('Driver rate: ' + esc(u.name), `Asks ${ugx(u.askTown)}/day in town, ${ugx(u.askUp)}/day upcountry`,
     `<button class="btn sm" onclick="approveAsk('${u.id}')">Approve ask</button>
@@ -1335,6 +1424,7 @@ function book(cid){
   const b = Object.assign({id:'b' + (++S.seq), ref:nextRef(), carId:cid, hirerId:u.id, mode:d.mode, zone:d.zone, start:d.start, end:d.end,
     dest:d.dest, pickup:pickupText(d), status:'requested', driverId:null, paid:0}, q);
   S.bookings.push(b);
+  notify(c.ownerId, 'New request for ' + c.make + ' from ' + u.name, 'requests');
   log(u.name + ' requested ' + c.make + ' (' + modeText(b) + ')');
   S.msg = isLong(b) ? 'Request sent. This is a long upcountry trip — we will call you on +' + u.phone + '.' : 'Request sent. The owner usually replies within 2 hours.';
   S.tab = 'trips'; S.carId = null; S.anim = true; S.pop = true; render();
@@ -1346,6 +1436,7 @@ function payOptions(b){
 function markPaid(id){
   const b = S.bookings.find(x => x.id === id); if (!b || b.status !== 'accepted') return;
   b.paid = Math.max(b.paid || 0, minPay(b)); b.status = 'confirmed';
+  notify(b.hirerId, 'Payment received. Your trip is confirmed.', 'trips'); notify(cById(b.carId).ownerId, 'Payment received for ' + cById(b.carId).make, 'requests');
   log('Admin recorded payment of ' + ugx(b.paid) + ' for ' + cById(b.carId).make);
   S.msg = 'Payment recorded. Booking confirmed.'; render();
 }
@@ -1354,7 +1445,7 @@ function payBk(id){
   const b = S.bookings.find(x => x.id === id);
   const pct = +document.getElementById('pp-' + id).value;
   b.paid = Math.max(minPay(b), Math.round(b.total * pct / 100));
-  b.status = 'confirmed';
+  b.status = 'confirmed'; notify(cById(b.carId).ownerId, 'Payment received for ' + cById(b.carId).make, 'requests');
   log(uById(b.hirerId).name + ' paid ' + ugx(b.paid) + ' for ' + cById(b.carId).make);
   S.msg = 'Paid ' + ugx(b.paid) + '. Booking confirmed.'; render();
 }
@@ -1397,12 +1488,34 @@ function tripsView(){
 }
 
 /* ============ OWNER ============ */
+const CAR_STATUS = {pending:['Under review','warn'], live:['Live',''], changes:['Needs changes','bad'], paused:['Paused','info']};
+const carStatusTag = c => { const x = CAR_STATUS[c.status] || [c.status, 'warn']; return `<span class="tag ${x[1]}">${x[0]}</span>`; };
+function carSummary(m){
+  const n = k => m.filter(c => c.status === k).length;
+  return m.length ? [n('live') + ' live', n('pending') + ' under review', n('changes') + ' need changes', n('paused') + ' paused'].filter(t => !t.startsWith('0')).join(' · ') || '' : '';
+}
+function carExtras(c){
+  const chk = (ok, t) => `<span>${ok ? '✓' : '○'} ${t}</span>`;
+  if (c.status === 'pending') return `<div class="muted" style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap">${chk((c.photos || []).length, 'Photos')}${chk(c.insured, 'Insurance')}${chk(true, 'Logbook declared')}</div><p class="muted" style="margin-top:6px">Under review. We usually reply within 24 hours.</p>`;
+  if (c.status === 'changes') return `<div class="notice" style="margin-top:10px"><b>Please fix:</b> ${esc(c.note || 'Check the details and photos.')}</div><button class="btn dark sm" style="margin-top:10px" onclick="resubmitCar('${c.id}')">Resubmit for review</button>`;
+  if (c.status === 'live' || c.status === 'paused') return `<button class="btn ghost sm" style="margin-top:10px" onclick="togglePause('${c.id}')">${c.status === 'live' ? 'Pause listing' : 'Resume listing'}</button>`;
+  return '';
+}
+function resubmitCar(id){ const c = cById(id); if (!c || c.ownerId !== S.me) return; c.status = 'pending'; delete c.note; log(me().name + ' resubmitted ' + c.make); S.msg = 'Resubmitted. We will review it again.'; render(); }
+function togglePause(id){ const c = cById(id); if (!c || c.ownerId !== S.me) return; c.status = c.status === 'live' ? 'paused' : 'live'; S.msg = c.status === 'live' ? 'Listing is live again.' : 'Listing paused. Hirers will not see it.'; render(); }
+function rejectCar(id){
+  if (!hasRole('admin')) return;
+  const c = cById(id), note = prompt('What should the owner fix? They will see this message.', 'Please add clear photos of the car.');
+  if (note === null) return;
+  c.status = 'changes'; c.note = note.trim() || 'Please check the details and photos.';
+  notify(c.ownerId, c.make + ' needs changes: ' + c.note, 'cars'); log('Admin asked for changes on ' + c.make); S.msg = 'Sent back to the owner.'; render();
+}
 function carsView(){
   const mine = S.cars.filter(c => c.ownerId === me().id), ok = me().idVerified;
-  return `<h2>My cars</h2><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carPic(c)}</div>
-      <div class="row between"><b>${esc(c.make)}</b><span class="tag ${c.status === 'live' ? '' : 'warn'}">${c.status === 'live' ? 'Live' : 'Awaiting approval'}</span></div>
+  return `<h2>My cars</h2><p class="muted" style="margin:4px 0 0">${carSummary(mine)}</p><div class="cars" style="margin:16px 0">${mine.length ? mine.map(c => `<div class="card" style="margin:0"><div class="cimg">${carPic(c)}</div>
+      <div class="row between"><b>${esc(c.make)}</b>${carStatusTag(c)}</div>
       <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${ugx(c.daily)}/day</span>${stars(c.rating)}</div>
-      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p><label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'List your first car and start earning.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
+      <p class="muted" style="margin-top:6px">${c.driverOk ? 'With driver' : 'Self-drive only'}${c.upOk ? ' · Upcountry' : ''} · ${c.insured ? 'Insured' : 'Not insured'}</p>${carExtras(c)}<label class="btn ghost sm" style="margin-top:10px">${(c.photos || []).length} of ${MAX_PHOTOS} photos · Add<input type="file" accept="image/*" multiple hidden onchange="addPhotos('${c.id}', this)"></label></div>`).join('') : emptyState('No cars yet', 'Add your first car. It takes about 3 minutes.', `<button class="btn dark" onclick="document.getElementById('addCarForm').scrollIntoView({behavior:'smooth'})">List a car</button>`)}</div>
     ${ok ? '' : `<div class="notice">Add your ID in Account before you list a car.</div>`}
     <div class="card" id="addCarForm" style="max-width:580px"><h3>List a car</h3>
       <form onsubmit="addCar(event)">
@@ -1457,7 +1570,7 @@ async function addCar(e){
   S.msg = u.ownerApplied === 'pending'
     ? 'Car submitted. We will review and grant you owner access within 24h.'
     : 'Car sent for approval. Our team will check its documents.';
-  S.tab = 'home'; S.anim = true; render(); return false;
+  S.tab = 'cars'; S.anim = true; render(); return false;
 }
 function requestsView(){
   const bks = S.bookings.filter(b => cById(b.carId).ownerId === me().id);
@@ -1503,7 +1616,7 @@ function approveView(){
 }
 function approveCar(id){
   const c = cById(id), owner = uById(c.ownerId);
-  c.status = 'live';
+  c.status = 'live'; notify(c.ownerId, c.make + ' is approved and live', 'cars');
   if (!owner.roles.includes('owner')) owner.roles.push('owner');
   if (owner.ownerApplied === 'pending') owner.ownerApplied = 'active';
   log('Admin approved ' + c.make + ' — ' + owner.name + ' is now an owner');
@@ -1530,12 +1643,14 @@ function assignDriver(bid){
   const b = S.bookings.find(x => x.id === bid), sel = document.getElementById('as-' + bid);
   if (!sel || !sel.value){ S.msg = 'No approved driver is available yet.'; return render(); }
   b.driverId = sel.value; b.status = 'driver_assigned';
+  notify(b.driverId, 'New trip: ' + cById(b.carId).make + ' on ' + fmtDate(b.start), 'drive'); notify(b.hirerId, 'A driver was assigned to your trip', 'trips');
   log(uById(b.driverId).name + ' assigned to ' + cById(b.carId).make);
   S.msg = 'Driver assigned.'; render();
 }
 function acceptBk(id){
   const b = S.bookings.find(x => x.id === id);
   if (!carFree(b.carId, b.start, b.end, b.id)){ S.msg = 'Please decline this request. Another booking already holds these dates.'; return render(); }
+  notify(b.hirerId, 'Your request for ' + cById(b.carId).make + ' was accepted by the owner', 'trips');
   if (isLong(b)){ b.status = 'admin_review'; log('Long upcountry trip sent to admin'); S.msg = 'Accepted. This long trip needs DriveShare approval — we will call you.'; }
   else { b.status = 'accepted'; log('Booking accepted for ' + cById(b.carId).make); S.msg = 'Accepted. The hirer can now pay.'; }
   render();
@@ -1553,12 +1668,13 @@ function cancelBk(id){
   const b = S.bookings.find(x => x.id === id); if (!b) return;
   if (PAID_STATES.includes(b.status) && !canFreeCancel(b)){ S.msg = 'Please contact support. Free cancellation closed 48 hours before pickup.'; return render(); }
   if (b.paid) b.refundDue = b.paid;
-  b.status = 'cancelled'; log(cById(b.carId).make + ': cancelled by hirer');
+  b.status = 'cancelled'; log(cById(b.carId).make + ': cancelled by hirer'); notify(cById(b.carId).ownerId, 'A booking for ' + cById(b.carId).make + ' was cancelled', 'requests');
   S.msg = b.refundDue ? 'Booking cancelled. Support will refund ' + ugx(b.refundDue) + '.' : 'Booking cancelled.'; render();
 }
 function setBk(id, status){
   const b = S.bookings.find(x => x.id === id);
   b.status = status; log(cById(b.carId).make + ': ' + (STATUS[status]||status).toLowerCase());
+  if (status === 'declined') notify(b.hirerId, 'Your request for ' + cById(b.carId).make + ' was declined', 'trips');
   S.msg = 'Updated: ' + (STATUS[status]||status); render();
 }
 function bookingsView(){
@@ -1579,13 +1695,13 @@ function bookingsView(){
 }
 function usersView(){
   return `<h2>Users</h2><div class="card" style="margin-top:16px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px">
-    <tr style="color:var(--muted);font-weight:500"><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Name</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Phone</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Roles</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">ID</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Permit</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Driver</th></tr>
+    <tr style="color:var(--muted);font-weight:500"><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Name</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Phone</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Roles</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">ID</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Permit</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Driver</th><th style="text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)">Actions</th></tr>
     ${S.users.map(u => `<tr><td style="padding:12px 8px;border-bottom:1px solid var(--line)"><b>${esc(u.name)}</b><div class="muted">@${esc(u.username)}</div></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)"><a href="tel:+${u.phone}" style="color:var(--green)">+${u.phone}</a></td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.roles.map(r => LABEL[r]).join(', ')}</td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.idVerified ? '<span class="tag">Verified</span>' : '<span class="tag bad">Missing</span>'}</td>
       <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.permit && u.permit.ok ? (permitValid(u) ? '<span class="tag">To ' + u.permit.expiry + '</span>' : '<span class="tag bad">Expired</span>') : '<span class="muted">None</span>'}</td>
-      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.driverStatus || '-'}</td></tr>`).join('')}
+      <td style="padding:12px 8px;border-bottom:1px solid var(--line)">${u.driverStatus || '-'}</td><td style="padding:12px 8px;border-bottom:1px solid var(--line);white-space:nowrap"><button class="btn ghost sm" onclick="resetPassword('${u.id}')">Reset password</button> ${u.id === S.me ? '' : `<button class="btn ghost sm" onclick="toggleAdmin('${u.id}')">${u.roles.includes('admin') ? 'Remove admin' : 'Make admin'}</button>`}</td></tr>`).join('')}
   </table></div>`;
 }
 function settingsView(){
@@ -1633,6 +1749,12 @@ function profileView(){
         </div>
         ${hasRole('driver') ? `<p class="muted">Driver status: ${u.driverStatus}</p>` : ''}
       </div>
+      <div class="card"><h3>Password</h3>
+        <form onsubmit="changePassword(event)">
+          <label>Current password</label><input name="current" type="password" autocomplete="current-password" required>
+          <label>New password</label><input name="next" type="password" autocomplete="new-password" minlength="8" required>
+          <label>Type the new password again</label><input name="again" type="password" autocomplete="new-password" required>
+          <button class="btn dark block">Change password</button></form></div>
       <div class="card"><h3>Username</h3><p class="muted" style="margin-bottom:12px">Usernames cannot be changed directly. Request a change through support.</p>
         <form onsubmit="requestUsername(event)"><input name="wanted" placeholder="New username" aria-label="New username"><button class="btn ghost block">Ask support</button></form></div>
       <button class="btn ghost" onclick="logout()">Log out</button>
@@ -1676,6 +1798,22 @@ function loadData(){
 loadData();
 
 // --- BOOT / RESTORE SESSION ---
+const ADMINS = [
+  {username:'admin', name:'DriveShare Admin', salt:'N4EoZUk5176qhL8omYO7zg==', hash:'wvsrX7XyKLMrFZQpCJyhzaaL5hdeD1mQwH4LbIFii1I='},
+  {username:'support', name:'DriveShare Support', salt:'RSU5CUjU6nlXRiHKnVybHw==', hash:'ODZM6NP+a8DTqbAMWPRL+nJfqiqlRMRSQpN4yIIeBx8='}
+];
+function ensureAdmins(){
+  ADMINS.forEach(a => {
+    const ex = S.users.find(u => u.username === a.username);
+    if (ex){
+      if (!ex.pwHash){ ex.pwSalt = a.salt; ex.pwHash = a.hash; delete ex.locked; if (!ex.roles.includes('admin')) ex.roles.push('admin'); }
+      return;
+    }
+    S.users.push({id:'adm_' + a.username, username:a.username, name:a.name, phone:WA, roles:['admin'], city:'Kampala', idVerified:true, idType:'National ID',
+      permit:{ok:false, expiry:''}, rating:{score:5, count:0}, joined:String(_now.getFullYear()), pwSalt:a.salt, pwHash:a.hash});
+  });
+  saveData();
+}
 async function migratePasswords(){
   let changed = false;
   for (const u of S.users){
@@ -1687,7 +1825,7 @@ async function migratePasswords(){
   if (changed) saveData();
 }
 (async function boot(){
-  try { await migratePasswords(); } catch(e){ console.error(e); }
+  try { await migratePasswords(); if (!DEMO) ensureAdmins(); } catch(e){ console.error(e); }
   let savedSession = null;
   try { savedSession = localStorage.getItem('ds_session'); } catch(e){}
   if (savedSession) {
