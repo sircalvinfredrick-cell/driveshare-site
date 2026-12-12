@@ -346,7 +346,6 @@ html[data-theme="dark"] .notice{color:#f0c988}
 <div id="portal"></div>
 <script>
 /* ============ CONFIG ============ */
-const DEMO = false;          // true adds sample data and sample logins. Keep false for real users.
 const PAYMENTS_LIVE = false; // set true only after a payment provider and server confirmation exist
 const _pad = n => String(n).padStart(2, '0');
 const _now = new Date();
@@ -432,40 +431,16 @@ const S = {
   filter:{city:'', type:'', from:'', to:''}, log:[], support:[],
   bellOpen:false, acctOpen:false,
   receiptId:null, policy:null, payMethod:'mtn',
-  notifications:[
-    {id:'n1', text:'Booking DS-2026-00181 confirmed', time:'2h ago', unread:true, tab:'trips'},
-    {id:'n2', text:'Joseph Mugisha is now an approved driver', time:'Yesterday', unread:false, tab:'home'},
-    {id:'n3', text:'Toyota RAV4 — new booking request', time:'2 days ago', unread:true, tab:'requests'}
-  ],
+  notifications:[],
   settings:{commission:20, townDriver:70000, upDriver:105000, overnight:60000, upLimitDays:3, minPayPct:50},
-  users:[
-    {id:'u1', username:'amina', password:'123456', name:'Amina Nakato', phone:'256772100001', roles:['owner','driver','hirer'], driverStatus:'approved', askStatus:'approved', rateTown:55000, rateUp:85000, city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2028-06-30'}, online:true, rating:{score:4.9, count:41}, joined:'2024'},
-    {id:'u2', username:'brian', password:'123456', name:'Brian Okello', phone:'256772100002', roles:['hirer'], city:'Entebbe', idVerified:true, idType:'Passport', permit:{ok:true, expiry:'2027-03-01'}, rating:{score:4.7, count:15}, joined:'2025'},
-    {id:'u3', username:'joseph', password:'123456', name:'Joseph Mugisha', phone:'256772100003', roles:['driver'], driverStatus:'approved', askStatus:'approved', rateTown:50000, rateUp:80000, city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2029-01-15'}, online:false, rating:{score:4.8, count:28}, joined:'2024'},
-    {id:'u4', username:'peter', password:'123456', name:'Peter Ssemwogerere', phone:'256772100004', roles:['driver'], driverStatus:'pending', askStatus:'none', city:'Mbarara', idVerified:true, idType:'National ID', permit:{ok:true, expiry:'2028-09-01'}, online:false, rating:{score:4.5, count:6}, joined:'2025'},
-    {id:'admin', username:'admin', password:'123456', name:'DriveShare Admin', phone:WA, roles:['admin'], city:'Kampala', idVerified:true, idType:'National ID', permit:{ok:false, expiry:''}, rating:{score:5.0, count:0}, joined:'2024'}
-  ],
-  cars:[
-    {id:'c1', ownerId:'u1', make:'Toyota Premio', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:150000, driverOk:true, upOk:false, insured:true, status:'live', rating:{score:4.8, count:34}},
-    {id:'c2', ownerId:'u1', make:'Toyota RAV4', type:'SUV', seats:5, trans:'Automatic', city:'Entebbe', daily:320000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.9, count:27}},
-    {id:'c3', ownerId:'u1', make:'Toyota Land Cruiser', type:'4x4', seats:7, trans:'Automatic', city:'Kampala', daily:550000, driverOk:true, upOk:true, insured:false, status:'pending', rating:{score:4.7, count:12}},
-    {id:'c4', ownerId:'u2', make:'Toyota Hiace', type:'Van', seats:14, trans:'Manual', city:'Jinja', daily:380000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.6, count:19}},
-    {id:'c5', ownerId:'admin', make:'Toyota Corolla', type:'Saloon', seats:5, trans:'Automatic', city:'Kampala', daily:140000, driverOk:true, upOk:false, insured:true, status:'live', rating:{score:4.8, count:48}, fleet:true},
-    {id:'c6', ownerId:'u1', make:'Toyota Hilux', type:'Pickup', seats:5, trans:'Manual', city:'Mbarara', daily:260000, driverOk:true, upOk:true, insured:true, status:'live', rating:{score:4.9, count:22}}
-  ],
-  bookings:[
-    {id:'b1', ref:'DS-2026-00181', carId:'c2', hirerId:'u2', mode:'driver', zone:'upcountry', start:'2026-12-20', end:'2026-12-22', dest:'Jinja', pickup:'Entebbe Airport', status:'requested', driverId:null, paid:0},
-    {id:'b2', ref:'DS-2026-00182', carId:'c1', hirerId:'u2', mode:'self', zone:'town', start:'2026-12-15', end:'2026-12-16', dest:'', pickup:'Kololo', status:'accepted', driverId:null, paid:0},
-    {id:'b3', ref:'DS-2026-00183', carId:'c5', hirerId:'u2', mode:'driver', zone:'town', start:'2026-12-12', end:'2026-12-12', dest:'', pickup:'Entebbe Airport', status:'driver_assigned', driverId:'u3', paid:null}
-  ]
+  users:[], cars:[], bookings:[]
 };
-if (!DEMO){ S.users = []; S.cars = []; S.bookings = []; S.notifications = []; }
 try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
 S.theme = document.documentElement.getAttribute('data-theme') || 'light';
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
 /* ============ HELPERS ============ */
-const uById = id => S.users.find(u => u.id === id);
+const uById = id => S.users.find(u => u.id === id) || (() => { const c = S.cars.find(x => x.ownerId === id); return {id, name:(c && c.ownerName) || 'DriveShare member', username:'', phone:'', roles:[], city:'', idVerified:true, permit:{ok:false, expiry:''}, rating:{score:0, count:0}}; })();
 const cById = id => S.cars.find(c => c.id === id);
 const me = () => uById(S.me);
 const hasRole = r => !!me() && me().roles.includes(r);
@@ -481,7 +456,11 @@ const normalisePhone = raw => { let d = raw.replace(/[^\d+]/g, ''); if (d[0] ===
 const addDays = (s, n) => new Date(d2n(s) + n * 86400000).toISOString().slice(0, 10);
 const pickupMs = s => d2n(s) - 3 * 3600000; // midnight in Uganda (UTC+3)
 const HOLD = ['admin_review','accepted','confirmed','driver_assigned','active'];
-const carFree = (carId, start, end, skipId) => !S.bookings.some(b => b.carId === carId && b.id !== skipId && HOLD.includes(b.status) && b.start <= end && b.end >= start);
+const carFree = (carId, start, end, skipId) => {
+  const mine = skipId ? S.bookings.find(x => x.id === skipId) : null;
+  return !S.bookings.some(b => b.carId === carId && b.id !== skipId && HOLD.includes(b.status) && b.start <= end && b.end >= start)
+    && !(S.busy || []).some(r => r.car_id === carId && r.start_date <= end && r.end_date >= start && !(mine && mine.carId === r.car_id && mine.start === r.start_date && mine.end === r.end_date));
+};
 const canFreeCancel = b => pickupMs(b.start) - Date.now() >= 48 * 3600000;
 const nextRef = () => 'DS-' + new Date().getFullYear() + '-' + String(184 + (S.seq - 100)).padStart(5, '0');
 
@@ -525,8 +504,8 @@ function sparkline(vals, color){
 function log(text){
   S.log.unshift({t: new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), m:text});
   if (S.log.length > 30) S.log.pop();
+  if (typeof sess !== 'undefined' && sess && S.me) sbFetch('/rest/v1/activity', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({user_id:S.me, text:String(text).slice(0, 300)})}).catch(() => {});
 }
-if (DEMO) S.log.push({t:'09:10', m:'Brian Okello requested a self-drive trip'}, {t:'08:45', m:'Joseph Mugisha approved as a driver'});
 
 function bars(vals, labels){
   const max = Math.max(1, ...vals);
@@ -594,7 +573,7 @@ function readPhoto(file){
       const k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
       cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', .72));
+      URL.revokeObjectURL(url); cv.toBlob(b => b ? uploadPhoto(b).then(res, rej) : rej(new Error('bad image')), 'image/jpeg', .8);
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
     img.src = url;
@@ -669,28 +648,17 @@ document.addEventListener('pointerdown', e => {
 });
 
 /* ============ ACCOUNTS ============ */
-const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
-async function hashPw(pw, salt){
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
-  return b64(await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:150000, hash:'SHA-256'}, key, 256));
-}
-async function setPassword(u, pw){
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  u.pwSalt = b64(salt); u.pwHash = await hashPw(pw, salt); delete u.password;
-}
-async function checkPassword(u, pw){
-  if (!u.pwHash || !u.pwSalt) return false;
-  return (await hashPw(pw, unb64(u.pwSalt))) === u.pwHash;
-}
-function loginAs(id, tab){ S.me = id; S.role = null; S.tab = tab || 'home'; S.page = 'home'; S.anim = true; S.pop = true; try{localStorage.setItem('ds_session',id);}catch(e){} closeMenus(); render(); }
 async function changePassword(e){
   e.preventDefault(); const f = e.target, u = me();
-  if (!(await checkPassword(u, f.current.value))){ S.msg = 'That current password is not right.'; render(); return false; }
   if (f.next.value.length < 8){ S.msg = 'Please use a new password of at least 8 characters.'; render(); return false; }
   if (f.next.value !== f.again.value){ S.msg = 'Please type the same new password twice.'; render(); return false; }
   if (f.next.value === f.current.value){ S.msg = 'Please choose a password different from your current one.'; render(); return false; }
-  await setPassword(u, f.next.value); delete u.mustChange; log(u.name + ' changed their password');
+  try {
+    await sbFetch('/auth/v1/token?grant_type=password', {method:'POST', body:JSON.stringify({email:sess.user.email, password:f.current.value})}, false);
+  } catch(err){ S.msg = err.status === 400 ? 'That current password is not right.' : 'Please try again. We could not reach the server.'; render(); return false; }
+  try { await sbFetch('/auth/v1/user', {method:'PUT', body:JSON.stringify({password:f.next.value})}); }
+  catch(err){ S.msg = 'Please try a different password. ' + (err.message || ''); render(); return false; }
+  u.mustChange = false; log(u.name + ' changed their password');
   S.msg = 'Password changed.'; render(); return false;
 }
 async function resetPassword(id){
@@ -698,8 +666,9 @@ async function resetPassword(id){
   const u = uById(id); if (!u) return;
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789'; let t = '';
   crypto.getRandomValues(new Uint8Array(8)).forEach(x => { t += chars[x % chars.length]; });
-  await setPassword(u, t); u.mustChange = true; delete u.locked; log('Admin reset the password for ' + u.name);
-  render();
+  try { await sbFetch('/functions/v1/admin-reset-password', {method:'POST', body:JSON.stringify({user_id:id, password:t})}); }
+  catch(err){ S.msg = 'Please set up the password reset function first. It is not live yet.'; render(); return; }
+  u.mustChange = true; log('Admin reset the password for ' + u.name); render();
   window.prompt('Temporary password for ' + u.name + '. Copy it and send it on WhatsApp. They will be asked to choose a new one.', t);
 }
 function toggleAdmin(id){
@@ -713,39 +682,56 @@ function toggleAdmin(id){
 }
 async function login(e){
   e.preventDefault();
-  const un = e.target.username.value.trim().toLowerCase();
-  const pw = e.target.password.value;
-  const u = S.users.find(x => x.username === un);
-  if (!u || !(await checkPassword(u, pw))){ toast('Invalid username or password.', true); return false; }
-  loginAs(u.id); return false;
+  const un = e.target.username.value.trim().toLowerCase(), pw = e.target.password.value;
+  try {
+    let em = null;
+    try { em = await sbRpc('login_email', {un:un}, false); } catch(x){}
+    const r = await sbFetch('/auth/v1/token?grant_type=password', {method:'POST', body:JSON.stringify({email:em || authEmail(un), password:pw})}, false);
+    setSession(r); await enter();
+  } catch(err){
+    console.error(err);
+    toast(err.status === 400 ? 'Invalid username or password.' : 'We could not reach the server. Check your connection and try again.', true);
+  }
+  return false;
 }
-function signupNext(f){
+async function signupNext(f){
   const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
   if (!f.name.value.trim() || !un || !f.phone.value.trim() || !f.password.value){ toast('Please fill in your name, username, password and phone number.', true); return; }
   if (!/^[a-z0-9_]{3,20}$/.test(un)){ toast('Usernames need 3 to 20 letters, numbers or underscores.', true); return; }
   if (f.password.value.length < 8){ toast('Please use a password of at least 8 characters.', true); return; }
-  if (S.users.some(x => x.username === un)){ toast('That username is taken. Choose another.', true); return; }
   if (!/^256\d{9}$/.test(phone)){ toast('Enter a valid Ugandan number, for example 0772 123 456.', true); return; }
+  let free = true;
+  try { free = await sbRpc('username_available', {un:un}, false); } catch(x){ toast('We could not reach the server. Check your connection and try again.', true); return; }
+  if (free === false){ toast('That username is taken or not allowed. Choose another.', true); return; }
   f.dataset.step = '2';
 }
 function signupBack(f){ f.dataset.step = '1'; }
 async function signup(e){
   e.preventDefault();
   const f = e.target;
-  if (f.dataset.step === '1'){ signupNext(f); return false; }
+  if (f.dataset.step === '1'){ await signupNext(f); return false; }
   const un = f.username.value.trim().toLowerCase(), phone = normalisePhone(f.phone.value);
-  const hasId = f.hasId.value === 'yes';
-  const u = {id:'u' + (++S.seq), username:un, name:f.name.value.trim(), phone, roles:['hirer'], city:f.city.value,
-    idVerified:hasId, idType: hasId ? f.idType.value : '', permit:{ok:false, expiry:''}, rating:{score:0, count:0}, joined:String(_now.getFullYear())};
-  await setPassword(u, f.password.value);
-  S.users.push(u);
-  log(u.name + ' joined DriveShare');
-  S.msg = hasId ? 'Welcome, ' + u.name + '.' : 'Welcome, ' + u.name + '. Add a valid ID in Account before you book.';
+  const hasId = f.hasId.value === 'yes', name = f.name.value.trim();
   const intent = f.intent ? f.intent.value : 'hire';
-  let tab = 'browse';
-  if (intent === 'list'){ u.ownerApplied = 'listing'; tab = 'listCar'; }
-  else if (intent === 'drive'){ u.roles.push('driver'); u.driverStatus = 'pending'; u.askStatus = 'none'; tab = 'home'; log(u.name + ' applied to be a driver'); }
-  loginAs(u.id, tab); return false;
+  try {
+    const r = await sbFetch('/auth/v1/signup', {method:'POST', body:JSON.stringify({email:authEmail(un), password:f.password.value,
+      data:{username:un, name:name, phone:phone, city:f.city.value}})}, false);
+    if (!r.access_token){ toast('Sign-up is switched off for now. Please contact support.', true); return false; }
+    setSession(r);
+    let tab = intent === 'list' ? 'listCar' : intent === 'drive' ? 'home' : 'browse';
+    await enter(tab, hasId ? 'Welcome, ' + name + '.' : 'Welcome, ' + name + '. Add a valid ID in Account before you book.');
+    const u = me();
+    if (hasId){ u.idVerified = true; u.idType = f.idType.value; }
+    if (intent === 'list') u.ownerApplied = 'listing';
+    if (intent === 'drive'){ u.roles.push('driver'); u.driverStatus = 'pending'; u.askStatus = 'none'; }
+    log(name + ' joined DriveShare'); saveData();
+  } catch(err){
+    console.error(err);
+    toast(err.status === 422 || err.status === 409 ? 'That username is taken. Choose another.'
+      : err.status ? 'We could not create your account. Please check your details and try again.'
+      : 'We could not reach the server. Check your connection and try again.', true);
+  }
+  return false;
 }
 function submitId(e){
   e.preventDefault(); const f = e.target, u = me();
@@ -766,7 +752,11 @@ function requestUsername(e){
   S.support.push({id:'s' + (++S.seq), userId:me().id, wanted:w, status:'open'});
   S.msg = 'Request sent to support. An admin will review it.'; render(); return false;
 }
-function logout(){ S.me = null; S.page = 'home'; S.anim = true; closeMenus(); try{localStorage.removeItem('ds_session');}catch(e){} render(); }
+function logout(){
+  const t = sess && sess.access_token;
+  if (t) fetch(SB_URL + '/auth/v1/logout', {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer ' + t}}).catch(() => {});
+  doLogout();
+}
 function openAuth(mode){ S.page = 'auth'; S.authMode = mode || 'login'; render(); window.scrollTo(0, 0); }
 function home(){ S.page = 'home'; render(); window.scrollTo(0, 0); }
 function setAuthMode(m){ S.authMode = m; const c = document.querySelector('.acard'); if (c) c.dataset.mode = m; }
@@ -796,10 +786,7 @@ function toggleTheme(){
 function toggleBell(){ S.bellOpen = !S.bellOpen; S.acctOpen = false; render(); }
 function toggleAcct(){ S.acctOpen = !S.acctOpen; S.bellOpen = false; render(); }
 function closeMenus(){ S.bellOpen = false; S.acctOpen = false; }
-function notify(uid, text, tab){
-  S.notifications.unshift({id:'n' + (++S.seq), uid, text, time:new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), unread:true, tab});
-  if (S.notifications.length > 60) S.notifications.pop();
-}
+function notify(){} // notifications are now created by the database
 const myNotes = () => S.notifications.filter(n => !n.uid || n.uid === S.me);
 function goNotif(id){
   const n = S.notifications.find(x => x.id === id);
@@ -1162,9 +1149,7 @@ function authView(){
             </div>
           </form>
         </div>
-        ${DEMO ? `<details class="demo"><summary>Try a sample account</summary>
-          <div class="row">${S.users.map(u => `<button type="button" class="btn ghost sm" onclick="loginAs('${u.id}')">${esc(u.name)}</button>`).join('')}</div>
-        </details>` : ''}
+        
       </div>
       <button class="link light" onclick="home()">Back to site</button>
     </div></div>`;
@@ -1441,7 +1426,7 @@ function markPaid(id){
   S.msg = 'Payment recorded. Booking confirmed.'; render();
 }
 function payBk(id){
-  if (!PAYMENTS_LIVE && !DEMO) return;
+  if (!PAYMENTS_LIVE) return;
   const b = S.bookings.find(x => x.id === id);
   const pct = +document.getElementById('pp-' + id).value;
   b.paid = Math.max(minPay(b), Math.round(b.total * pct / 100));
@@ -1450,6 +1435,7 @@ function payBk(id){
   S.msg = 'Paid ' + ugx(b.paid) + '. Booking confirmed.'; render();
 }
 function payBalance(id){
+  if (!PAYMENTS_LIVE){ S.msg = 'Please pay the balance on WhatsApp. Online payment is coming soon.'; return render(); }
   const b = S.bookings.find(x => x.id === id);
   b.paid = b.total; log('Balance paid for ' + cById(b.carId).make);
   S.msg = 'Balance paid. Thank you.'; render();
@@ -1474,7 +1460,7 @@ function tripsView(){
           <button type="button" class="pay-chip ${S.payMethod==='airtel'?'on':''}" onclick="setPayMethod('airtel')"><span class="dot airtel"></span>Airtel Money</button>
           <button type="button" class="pay-chip ${S.payMethod==='card'?'on':''}" onclick="setPayMethod('card')"><span class="dot card"></span>Card</button>
         </div>
-        ${PAYMENTS_LIVE || DEMO ? `${PAYMENTS_LIVE ? '' : '<p class="muted" style="margin:10px 0">Test mode: no money is taken.</p>'}<button class="btn dark block" onclick="payBk('${b.id}')">Pay and confirm</button>`
+        ${PAYMENTS_LIVE ? `${PAYMENTS_LIVE ? '' : '<p class="muted" style="margin:10px 0">Test mode: no money is taken.</p>'}<button class="btn dark block" onclick="payBk('${b.id}')">Pay and confirm</button>`
           : `<p class="muted" style="margin:10px 0">Online payment is coming soon. Message us on WhatsApp to pay by mobile money and we will confirm your trip.</p><a class="btn dark block" target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent('Hello DriveShare, I want to pay for booking ' + (b.ref || ''))}">Pay on WhatsApp</a>`}` : ''}
       ${['confirmed','driver_assigned','active'].includes(b.status) && bal > 0 ? `<div class="row" style="margin-top:12px"><span class="muted">Balance ${ugx(bal)}</span><button class="btn sm" onclick="payBalance('${b.id}')">Pay balance</button></div>` : ''}
       <div class="row" style="margin-top:12px">
@@ -1562,7 +1548,7 @@ async function addCar(e){
   e.preventDefault(); const f = e.target, u = me();
   let photos = [];
   try { photos = await readPhotos(f.photos.files); } catch(err){ S.msg = 'Please choose JPG or PNG images under 15 MB.'; return render(); }
-  S.cars.push({id:'c' + (++S.seq), ownerId:u.id, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
+  S.cars.push({id:'c' + (++S.seq), ownerId:u.id, ownerName:u.name, make:f.make.value.trim(), type:f.type.value, trans:f.trans.value,
     seats:+f.seats.value, city:f.city.value, daily:+f.daily.value, driverOk:f.driverOk.checked, upOk:f.upOk.checked,
     insured:f.insured.checked, status:'pending', rating:{score:0, count:0}, photos});
   if (!u.roles.includes('owner')) u.ownerApplied = 'pending';
@@ -1777,60 +1763,192 @@ document.addEventListener('click', e => {
 });
 
 // --- SAVE / LOAD DATA ---
-const DATA_KEY = 'ds_data_v1';
-function saveData(){
-  try {
-    localStorage.setItem(DATA_KEY, JSON.stringify({users:S.users, cars:S.cars, bookings:S.bookings, support:S.support,
-      notifications:S.notifications, settings:S.settings, log:S.log, seq:S.seq}));
-  } catch(e){
-    if (!window._quota){ window._quota = true; toast('Your browser storage is full. New photos may not be kept.', true); }
-  }
-}
-function loadData(){
-  try {
-    const d = JSON.parse(localStorage.getItem(DATA_KEY) || 'null');
-    if (!d || !Array.isArray(d.users) || !Array.isArray(d.cars) || !Array.isArray(d.bookings)) return;
-    S.users = d.users; S.cars = d.cars; S.bookings = d.bookings;
-    S.support = d.support || []; S.notifications = d.notifications || S.notifications;
-    S.settings = d.settings || S.settings; S.log = d.log || S.log; S.seq = d.seq || S.seq;
-  } catch(e){}
-}
+// saveData() is defined in the BACKEND section below
+function loadData(){}
 loadData();
 
 // --- BOOT / RESTORE SESSION ---
-const ADMINS = [
-  {username:'admin', name:'DriveShare Admin', salt:'N4EoZUk5176qhL8omYO7zg==', hash:'wvsrX7XyKLMrFZQpCJyhzaaL5hdeD1mQwH4LbIFii1I='},
-  {username:'support', name:'DriveShare Support', salt:'RSU5CUjU6nlXRiHKnVybHw==', hash:'ODZM6NP+a8DTqbAMWPRL+nJfqiqlRMRSQpN4yIIeBx8='}
-];
-function ensureAdmins(){
-  ADMINS.forEach(a => {
-    const ex = S.users.find(u => u.username === a.username);
-    if (ex){
-      if (!ex.pwHash){ ex.pwSalt = a.salt; ex.pwHash = a.hash; delete ex.locked; if (!ex.roles.includes('admin')) ex.roles.push('admin'); }
-      return;
-    }
-    S.users.push({id:'adm_' + a.username, username:a.username, name:a.name, phone:WA, roles:['admin'], city:'Kampala', idVerified:true, idType:'National ID',
-      permit:{ok:false, expiry:''}, rating:{score:5, count:0}, joined:String(_now.getFullYear()), pwSalt:a.salt, pwHash:a.hash});
-  });
-  saveData();
+/* ============ BACKEND (Supabase) ============ */
+const SB_URL = 'https://ztpuzmfkufqlksskjxjg.supabase.co';
+const SB_KEY = 'sb_publishable_AE3P-dhcIqtW-mnh9JzkRg_f8PjZjuJ'; // publishable key: safe in the browser
+const AUTH_DOMAIN = 'example.com'; // hidden placeholder address. People still log in with username + password
+const authEmail = un => un + '@' + AUTH_DOMAIN;
+let sess = null, syncing = false, dirty = false, syncTimer = null, pollTimer = null;
+const SNAP = {profiles:{}, cars:{}, bookings:{}, support:{}, notes:{}, settings:''};
+const isUuid = id => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(id));
+
+function setSession(r){
+  sess = {access_token:r.access_token, refresh_token:r.refresh_token, expires_at:Date.now() + (r.expires_in || 3600) * 1000 - 60000, user:r.user};
+  try { localStorage.setItem('ds_sb', JSON.stringify(sess)); } catch(e){}
 }
-async function migratePasswords(){
-  let changed = false;
-  for (const u of S.users){
-    if (!u.password) continue;
-    if (!DEMO && u.password === '123456'){ delete u.password; u.locked = true; }
-    else await setPassword(u, u.password);
-    changed = true;
+async function ensureFresh(){
+  if (!sess || Date.now() < sess.expires_at) return;
+  setSession(await sbFetch('/auth/v1/token?grant_type=refresh_token', {method:'POST', body:JSON.stringify({refresh_token:sess.refresh_token})}, false));
+}
+async function sbFetch(path, opts, auth){
+  opts = opts || {};
+  const h = Object.assign({apikey:SB_KEY}, opts.headers || {});
+  if (auth !== false && sess){ await ensureFresh(); if (sess) h.Authorization = 'Bearer ' + sess.access_token; }
+  if (typeof opts.body === 'string' && !h['Content-Type']) h['Content-Type'] = 'application/json';
+  const r = await fetch(SB_URL + path, Object.assign({}, opts, {headers:h}));
+  const txt = await r.text(); let j = null;
+  try { j = txt ? JSON.parse(txt) : null; } catch(e){}
+  if (!r.ok){
+    const err = new Error((j && (j.message || j.msg || j.error_description || j.error)) || ('Request failed (' + r.status + ')'));
+    err.status = r.status; err.code = j && (j.code || j.error_code); throw err;
   }
-  if (changed) saveData();
+  return j;
 }
+const sbGet   = q => sbFetch('/rest/v1/' + q);
+const sbRpc   = (fn, args, auth) => sbFetch('/rest/v1/rpc/' + fn, {method:'POST', body:JSON.stringify(args || {})}, auth);
+const sbPost  = (t, row) => sbFetch('/rest/v1/' + t, {method:'POST', headers:{Prefer:'return=representation'}, body:JSON.stringify(row)});
+const sbPatch = (t, id, row) => sbFetch('/rest/v1/' + t + '?id=eq.' + id, {method:'PATCH', headers:{Prefer:'return=representation'}, body:JSON.stringify(row)});
+
+async function uploadPhoto(blob){
+  const path = sess.user.id + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg';
+  await sbFetch('/storage/v1/object/car-photos/' + path, {method:'POST', headers:{'Content-Type':'image/jpeg', 'x-upsert':'false'}, body:blob});
+  return SB_URL + '/storage/v1/object/public/car-photos/' + path;
+}
+
+/* ---- rows <-> app objects ---- */
+const rest = (o, skip) => { const d = {}; Object.keys(o).forEach(k => { if (!skip.includes(k) && k[0] !== '_') d[k] = o[k]; }); return d; };
+const PCOLS = ['id','username','roles','idVerified','driverStatus','askStatus','rateTown','rateUp','askTown','askUp','counterTown','counterUp','mustChange','joined','locked','password','pwHash','pwSalt'];
+const CCOLS = ['id','ownerId','status','city','type','daily'];
+const BCOLS = ['id','ref','carId','hirerId','driverId','start','end','status','total','paid','refundDue'];
+const fromProfile = r => Object.assign({}, r.data, {id:r.id, username:r.username, roles:r.roles, idVerified:r.id_verified, driverStatus:r.driver_status, askStatus:r.ask_status,
+  rateTown:r.rate_town, rateUp:r.rate_up, askTown:r.ask_town, askUp:r.ask_up, counterTown:r.counter_town, counterUp:r.counter_up, mustChange:r.must_change, joined:String(r.created_at || '').slice(0, 4)});
+const toProfile = u => ({username:u.username, roles:u.roles, id_verified:!!u.idVerified, driver_status:u.driverStatus || null, ask_status:u.askStatus || 'none',
+  rate_town:u.rateTown == null ? null : u.rateTown, rate_up:u.rateUp == null ? null : u.rateUp, ask_town:u.askTown == null ? null : u.askTown, ask_up:u.askUp == null ? null : u.askUp,
+  counter_town:u.counterTown == null ? null : u.counterTown, counter_up:u.counterUp == null ? null : u.counterUp, must_change:!!u.mustChange, data:rest(u, PCOLS)});
+const fromCar = r => Object.assign({}, r.data, {id:r.id, ownerId:r.owner_id, status:r.status, city:r.city, type:r.type, daily:r.daily});
+const toCar = c => ({owner_id:c.ownerId, status:c.status, city:c.city, type:c.type, daily:c.daily, data:rest(c, CCOLS)});
+const fromBooking = r => Object.assign({}, r.data, {id:r.id, ref:r.ref, carId:r.car_id, hirerId:r.hirer_id, driverId:r.driver_id, start:r.start_date, end:r.end_date,
+  status:r.status, total:r.total, paid:r.paid, refundDue:r.refund_due});
+const toBooking = b => ({car_id:b.carId, hirer_id:b.hirerId, driver_id:b.driverId || null, start_date:b.start, end_date:b.end, status:b.status, total:b.total || 0,
+  paid:b.paid || 0, refund_due:b.refundDue == null ? null : b.refundDue, data:rest(b, BCOLS)});
+const fromSupport = r => ({id:r.id, userId:r.user_id, wanted:r.wanted, status:r.status});
+const toSupport = x => ({user_id:x.userId, wanted:x.wanted, status:x.status});
+const fromNote = r => ({id:r.id, uid:r.user_id, text:r.text, tab:r.tab, unread:r.unread, time:new Date(r.created_at).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})});
+
+/* ---- load everything this person is allowed to see ---- */
+async function loadAll(){
+  const [pr, cs, bk, nt, st, sp, bz] = await Promise.all([
+    sbGet('profiles?select=*'), sbGet('cars?select=*&order=created_at.desc'), sbGet('bookings?select=*&order=created_at.desc'),
+    sbGet('notifications?select=*&order=created_at.desc&limit=60'), sbGet('settings?select=data&id=eq.1'),
+    sbGet('support_requests?select=*&order=created_at.desc'), sbRpc('busy_ranges')]);
+  S.users = pr.map(fromProfile); S.cars = cs.map(fromCar); S.bookings = bk.map(fromBooking);
+  S.notifications = nt.map(fromNote); S.support = sp.map(fromSupport); S.busy = bz || [];
+  if (st[0] && st[0].data) S.settings = st[0].data;
+  const mine = S.users.find(u => u.id === sess.user.id);
+  S.log = [];
+  if (mine && mine.roles.includes('admin')){
+    const ac = await sbGet('activity?select=*&order=created_at.desc&limit=30');
+    S.log = ac.map(r => ({t:new Date(r.created_at).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}), m:r.text}));
+  }
+  SNAP.profiles = {}; S.users.forEach(u => SNAP.profiles[u.id] = JSON.stringify(toProfile(u)));
+  SNAP.cars = {}; S.cars.forEach(c => SNAP.cars[c.id] = JSON.stringify(toCar(c)));
+  SNAP.bookings = {}; S.bookings.forEach(b => SNAP.bookings[b.id] = JSON.stringify(toBooking(b)));
+  SNAP.support = {}; S.support.forEach(x => SNAP.support[x.id] = JSON.stringify(toSupport(x)));
+  SNAP.notes = {}; S.notifications.forEach(n => SNAP.notes[n.id] = n.unread);
+  SNAP.settings = JSON.stringify(S.settings);
+}
+const dataSig = () => JSON.stringify([S.users, S.cars, S.bookings, S.notifications, S.busy, S.support, S.settings]);
+
+/* ---- save: every change made on screen is sent to the database ---- */
+function saveData(){
+  if (!sess || !S.me) return;
+  dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(syncUp, 250);
+}
+async function pushList(list, table, key, toRow, fromRow){
+  let changed = false;
+  for (const o of list){
+    const row = toRow(o), js = JSON.stringify(row);
+    if (!isUuid(o.id)){
+      const r = await sbPost(table, row);
+      Object.assign(o, fromRow(r[0])); SNAP[key][o.id] = JSON.stringify(toRow(o)); changed = true;
+    } else if (SNAP[key][o.id] !== js){
+      const r = await sbPatch(table, o.id, row);
+      if (!r.length){ const e = new Error('That change is not allowed.'); e.code = 'P0001'; throw e; }
+      Object.assign(o, fromRow(r[0])); const after = JSON.stringify(toRow(o));
+      SNAP[key][o.id] = after; if (after !== js) changed = true;
+    }
+  }
+  return changed;
+}
+async function syncUp(){
+  if (!sess || !S.me) return;
+  if (syncing){ clearTimeout(syncTimer); syncTimer = setTimeout(syncUp, 300); return; }
+  syncing = true; dirty = false;
+  let changed = false, failed = null;
+  try {
+    const bookingsBefore = JSON.stringify(SNAP.bookings);
+    changed = await pushList(S.users, 'profiles', 'profiles', toProfile, fromProfile) || changed;
+    changed = await pushList(S.cars, 'cars', 'cars', toCar, fromCar) || changed;
+    changed = await pushList(S.bookings, 'bookings', 'bookings', toBooking, fromBooking) || changed;
+    changed = await pushList(S.support, 'support_requests', 'support', toSupport, fromSupport) || changed;
+    if (JSON.stringify(SNAP.bookings) !== bookingsBefore) S.busy = await sbRpc('busy_ranges') || [];
+    const mine = me();
+    if (mine && mine.roles.includes('admin') && JSON.stringify(S.settings) !== SNAP.settings){
+      await sbPatch('settings', 1, {data:S.settings}); SNAP.settings = JSON.stringify(S.settings);
+    }
+    const read = S.notifications.filter(n => SNAP.notes[n.id] && !n.unread).map(n => n.id);
+    if (read.length){
+      await sbFetch('/rest/v1/notifications?id=in.(' + read.join(',') + ')', {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({unread:false})});
+      read.forEach(id => SNAP.notes[id] = false);
+    }
+  } catch(err){ failed = err; }
+  syncing = false;
+  if (failed) await syncFailed(failed);
+  else if (changed) render();
+}
+async function syncFailed(err){
+  if (err.status === 401 || (err.status === 403 && /jwt/i.test(err.message))){ toast('Your session expired. Please log in again.', true); return doLogout(); }
+  if (!err.status && !err.code){
+    toast('We could not save that. Check your connection and try again.', true);
+    clearTimeout(syncTimer); syncTimer = setTimeout(syncUp, 15000); return;
+  }
+  const msg = err.code === '23P01' ? 'Please choose other dates. This car is already booked for part of that period.'
+    : err.code === '23505' ? 'That username is already taken.'
+    : err.code === 'P0001' ? err.message : 'We could not save that. Please try again.';
+  try { await loadAll(); } catch(e){}
+  toast(msg, true); render();
+}
+
+/* ---- keep screens fresh (every 30s and when the tab is opened again) ---- */
+async function poll(){
+  if (!sess || !S.me || document.hidden || syncing || dirty) return;
+  const before = dataSig();
+  try { await loadAll(); } catch(e){ return; }
+  if (dataSig() === before) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // never wipe a form someone is typing in
+  render();
+}
+function startPolling(){ clearInterval(pollTimer); pollTimer = setInterval(poll, 30000); }
+
+/* ---- sessions ---- */
+async function enter(tab, msg){
+  await loadAll();
+  if (!me()) throw new Error('Profile missing');
+  S.me = sess.user.id; S.role = null; S.tab = tab || 'home'; S.page = 'home'; S.anim = true; S.pop = true;
+  if (msg) S.msg = msg;
+  closeMenus(); startPolling(); render();
+}
+function doLogout(){
+  sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){}
+  clearInterval(pollTimer); clearTimeout(syncTimer);
+  S.me = null; S.users = []; S.cars = []; S.bookings = []; S.support = []; S.notifications = []; S.log = []; S.busy = [];
+  S.page = 'home'; S.anim = true; closeMenus(); render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 (async function boot(){
-  try { await migratePasswords(); if (!DEMO) ensureAdmins(); } catch(e){ console.error(e); }
-  let savedSession = null;
-  try { savedSession = localStorage.getItem('ds_session'); } catch(e){}
-  if (savedSession) {
-    const user = S.users.find(u => u.id === savedSession);
-    if (user) { S.me = user.id; S.role = user.roles[0]; }
+  try { sess = JSON.parse(localStorage.getItem('ds_sb') || 'null'); } catch(e){ sess = null; }
+  if (sess){
+    try { await ensureFresh(); await enter(); return; }
+    catch(err){
+      if (err.status === 400 || err.status === 401 || err.status === 403){ sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){} }
+      else { console.error(err); }
+    }
   }
   render();
 })();
