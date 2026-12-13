@@ -3,55 +3,146 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terms and refunds | The DriveShare</title>
-<meta name="description" content="Terms of use, cancellation and refund policy for The DriveShare.">
-<link rel="stylesheet" href="styles.css">
+<title>Terms and refunds | DriveShare</title>
+<meta name="description" content="Terms of use, cancellation and refund policy for DriveShare.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23FF5D00'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#FBF8F5;--card:#FFFFFF;--ink:#1A1616;--muted:#6B615D;--line:#E8E1DB;--accent:#FF5D00;--todo-bg:#FFF3C4;--todo-ink:#5B4600}
+@media(prefers-color-scheme:dark){:root{--bg:#120C0C;--card:#1C1414;--ink:#F5EFEA;--muted:#B5A9A3;--line:#3A2D2B;--accent:#FF7A2E;--todo-bg:#4A3A00;--todo-ink:#FFE27A}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:'Poppins',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;font-size:16px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.site-header{background:#120C0C;color:#fff;padding:14px 0;position:sticky;top:0;z-index:5}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{color:#fff;font-weight:700;text-decoration:none;font-size:18px;display:flex;align-items:center;gap:10px}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:inline-grid;place-items:center;font-style:normal;font-weight:700}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:999px}
+.legal{padding:36px 20px 60px}
+h1{font-size:clamp(26px,5vw,34px);line-height:1.2;margin:0 0 6px}
+h2{font-size:19px;margin:34px 0 6px;padding-top:6px}
+p,li{color:var(--ink)}
+.updated,.lead{color:var(--muted)}
+.lead{font-size:17px;margin:14px 0 0}
+ul{padding-left:20px;margin:8px 0}
+li{margin:4px 0}
+a{color:var(--accent)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:18px 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.toc a{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;text-decoration:none;color:var(--ink);background:var(--card)}
+.todo{background:var(--todo-bg);color:var(--todo-ink);padding:1px 6px;border-radius:6px;font-weight:500}
+.site-footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:14px}
+.site-footer a{margin-right:16px}
+@media print{.site-header,.toc{display:none}body{background:#fff;color:#000}.todo{background:none;color:#000}}
+</style>
 </head>
 <body>
 <header class="site-header">
   <div class="wrap nav">
-    <a class="brand" href="index.html">The DriveShare</a>
-    <a class="btn btn-primary btn-small" href="index.html">Back to home</a>
+    <a class="brand" href="index.html"><i>D</i>DriveShare</a>
+    <a class="btn" href="index.html">Back to DriveShare</a>
   </div>
 </header>
-<main class="section">
+<main>
   <div class="wrap legal">
     <h1>Terms and refunds</h1>
-    <p class="updated">Last updated: [date to add]</p>
+    <p class="updated">Last updated: 13 December 2026</p>
+    <p class="lead">These are the rules for using DriveShare. We have kept them in plain language. Please read them before you book, list a car or drive for us.</p>
+    <ul class="toc">
+      <li><a href="#about">About us</a></li><li><a href="#account">Your account</a></li><li><a href="#verify">ID checks</a></li><li><a href="#owners">Listing a car</a></li><li><a href="#booking">Booking</a></li><li><a href="#prices">Prices and payment</a></li><li><a href="#cancel">Cancellations and refunds</a></li><li><a href="#use">Using the car</a></li><li><a href="#damage">Insurance and damage</a></li>
+    </ul>
 
-    <h2>Status of this website</h2>
-    <p>The DriveShare is not yet open for bookings. This website is for joining the waitlist. Nothing on it is a booking, and no payment is taken here.</p>
+    <h2 id="about">1. About DriveShare</h2>
+    <p>DriveShare is a car-hire marketplace for Uganda. We connect people who want to hire a car (hirers), people who own cars (owners) and drivers. A booking is an agreement between the hirer and the owner. DriveShare provides the platform, checks documents, helps with payments and supports both sides.</p>
+    <p>DriveShare is in early access. Features, prices and policies may change. When we make an important change, we will update this page and tell you in the app.</p>
+    <p>DriveShare is run by <span class="todo">[business name, registration number and address to add]</span>.</p>
 
-    <h2>Prices and fees</h2>
-    <p>Once bookings open, every price will be shown in UGX before you confirm. This includes the daily car rate, any driver fee, any overnight allowance, our service fee and any refundable deposit. The example prices on the website are for illustration only.</p>
+    <h2 id="account">2. Your account</h2>
+    <ul>
+      <li>You must be at least 18 years old to create an account, book a car, list a car or drive.</li>
+      <li>Give accurate information and keep it up to date. Do not create an account for someone else.</li>
+      <li>You are responsible for your password and for what happens on your account. Tell us at once if you think someone else has used it.</li>
+      <li>Usernames can only be changed through support.</li>
+      <li>We may suspend or close an account that breaks these terms, gives false information or puts others at risk.</li>
+    </ul>
 
-    <h2>Users must be 18 or older</h2>
-    <p>You must be at least 18 years old to create an account, book a car or list a car.</p>
+    <h2 id="verify">3. ID and driving permit checks</h2>
+    <ul>
+      <li>To book a car, a hirer must have a verified ID. To drive a car yourself you must also have a valid driving permit. Drivers must have a verified ID before we approve them.</li>
+      <li>You upload photos of your ID and permit in your Account. Our team reviews them and approves or rejects them. If we reject them, we tell you why and you can send new ones.</li>
+      <li>Owners can list a car without verifying an ID. We may ask an owner to verify before we pay out or confirm a booking <span class="todo">[decide when, then keep or delete this line]</span>.</li>
+      <li>How we handle your documents is explained in our <a href="privacy.html">Privacy notice</a>.</li>
+    </ul>
 
-    <h2>Cancellations and refunds (proposed, to confirm before launch)</h2>
-    <p>[Cancellation windows and refund percentages to confirm with a Ugandan lawyer before bookings open.] Refundable deposits on self-drive bookings are returned after the car is returned and checked.</p>
+    <h2 id="owners">4. Listing a car (owners)</h2>
+    <ul>
+      <li>You must own the car or have the right to rent it out. You must give the correct number plate and details, and upload real photos of the car.</li>
+      <li>The car must have a valid logbook and valid insurance that covers hire. If you say a car is insured, you are confirming this.</li>
+      <li>Every car is reviewed by DriveShare before it goes live. We may ask for changes, refuse a car or remove it at any time.</li>
+      <li>You set the daily price. DriveShare keeps a 20% service share of the car rental. The exact amounts are shown before a booking is confirmed.</li>
+      <li>Keep your car roadworthy and clean, and keep your calendar accurate so that no one is double-booked.</li>
+    </ul>
 
-    <h2>Drivers</h2>
-    <p>Where you choose a DriveShare driver, the driver fee is shown separately. Drivers are approved by DriveShare before they take bookings.</p>
+    <h2 id="booking">5. How a booking works</h2>
+    <ol>
+      <li>The hirer chooses a car and dates and sends a request.</li>
+      <li>The owner accepts or declines. Long trips and some upcountry trips are also reviewed by DriveShare.</li>
+      <li>When a request is accepted, the hirer pays. The booking is confirmed once we record the payment.</li>
+      <li>If a driver is chosen, DriveShare assigns an approved driver.</li>
+      <li>The car is collected and returned at the agreed time and place.</li>
+    </ol>
+    <p>A booking is not confirmed until it shows as confirmed in the app. Two confirmed bookings for the same car cannot overlap.</p>
 
-    <h2>Insurance and damage</h2>
-    <p>[Insurance arrangements to confirm before bookings open.] Pickup and return photos are used to record the condition of the car.</p>
+    <h2 id="prices">6. Prices, fees and payment</h2>
+    <p>Every price is shown in UGX before you confirm. This includes the daily car rate, any driver fee, any overnight allowance for the driver, our service fee and the refundable deposit. The deposit is currently UGX 200,000 per booking.</p>
+    <ul>
+      <li><b>Deposit:</b> held for the booking and refunded within 24 hours of the car being returned, provided it is returned in the agreed condition.</li>
+      <li><b>How you pay:</b> for now, payment is arranged on WhatsApp and recorded by our team. We never ask for your mobile money PIN or card PIN. Online payment may be added later and we will update this page when it is.</li>
+      <li><b>Taxes:</b> <span class="todo">[say whether prices include any taxes, and add your TIN if you issue receipts]</span>.</li>
+    </ul>
 
-    <h2>Your responsibilities</h2>
-    <p>You must give accurate information, use a valid ID and, if you drive yourself, a valid driving permit. You must not use The DriveShare for illegal purposes.</p>
+    <h2 id="cancel">7. Cancellations and refunds</h2>
+    <ul>
+      <li><b>Free cancellation:</b> a hirer can cancel for free up to 48 hours before the pickup time. We refund what was paid.</li>
+      <li><b>Later than that:</b> contact support. We may keep part of the payment to cover the owner's lost booking. <span class="todo">[refund percentages to confirm with a Ugandan lawyer before launch]</span>.</li>
+      <li><b>If an owner declines</b> or we cannot confirm a booking, we refund in full.</li>
+      <li><b>If an owner cancels a confirmed booking,</b> we refund in full and help find another car. <span class="todo">[add any penalty for owners who cancel late]</span>.</li>
+      <li><b>Refund timing:</b> refunds are sent to the number or account that paid, usually within <span class="todo">[number]</span> working days.</li>
+    </ul>
 
-    <h2>Limits</h2>
-    <p>[Limitation of liability wording to be confirmed with a lawyer.]</p>
+    <h2 id="use">8. Using the car</h2>
+    <ul>
+      <li>Only the booked hirer, or the assigned driver, may drive. Do not let anyone else drive and do not rent the car on to someone else.</li>
+      <li>Self-drive hirers must have a valid driving permit. Do not drive if you are tired or have been drinking.</li>
+      <li>Do not use the car for anything illegal, for racing, to carry more people or load than it is made for, or outside the areas allowed in the booking.</li>
+      <li>Return the car on time, with the fuel level agreed in the listing, and in the same condition. Take photos of the car at pickup and at return. They are used to record the condition of the car.</li>
+      <li>Fines, tolls and tickets during the booking are the hirer's responsibility <span class="todo">[confirm with lawyer]</span>.</li>
+    </ul>
 
-    <h2>Governing law</h2>
-    <p>These terms are governed by the laws of Uganda.</p>
+    <h2 id="drivers">9. Drivers</h2>
+    <p>When you choose a DriveShare driver, the driver fee is shown separately. Drivers are verified and approved by DriveShare before they take bookings. A driver must follow the same rules as hirers and must treat the car and the passengers with care.</p>
 
-    <h2>Contact</h2>
-    <p>[Business name, address and contact email to add.]</p>
+    <h2 id="damage">10. Insurance and damage</h2>
+    <p>Owners must keep valid insurance on every listed car. If the car is damaged or stolen during a booking, tell the owner and DriveShare support straight away, and take photos. We use the pickup and return photos to decide what happened. The hirer may be asked to cover damage that happens during the booking, and we may use the deposit toward that. <span class="todo">[insurance arrangements, excess amounts and who pays for what, to confirm with an insurer and a lawyer before launch]</span>.</p>
+
+    <h2 id="conduct">11. Fair use</h2>
+    <p>Treat everyone with respect. Do not harass others, post false information, take bookings off the platform to avoid our fees, or try to break or misuse the service. If you believe a booking or a person is unsafe, tell us through the WhatsApp support link.</p>
+
+    <h2 id="limits">12. Limits of our responsibility</h2>
+    <p>We work hard to keep DriveShare safe and reliable, but we cannot promise that it will always be available or free of errors. Nothing in these terms limits any right you have under Ugandan law that cannot be limited. <span class="todo">[limitation of liability wording to be confirmed with a lawyer]</span>.</p>
+
+    <h2 id="changes">13. Changes to these terms</h2>
+    <p>If we change these terms, we will update the date at the top and tell you in the app. If you keep using DriveShare after a change, you accept the new terms.</p>
+
+    <h2 id="law">14. Governing law</h2>
+    <p>These terms are governed by the laws of Uganda. <span class="todo">[name the courts, or a dispute process, if your lawyer recommends one]</span>.</p>
+
+    <h2 id="contact">15. Contact</h2>
+    <p>Chat with us on WhatsApp from the DriveShare website, or write to <span class="todo">[contact email]</span>. Our address is <span class="todo">[business address]</span>.</p>
   </div>
 </main>
 <footer class="site-footer">
-  <div class="wrap"><p><a href="privacy.html">Privacy notice</a></p></div>
+  <div class="wrap"><a href="terms.html">Terms and refunds</a><a href="privacy.html">Privacy notice</a></div>
 </footer>
 </body>
 </html>
