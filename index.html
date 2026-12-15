@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DriveShare — Car hire in Uganda</title>
+<title>DriveShare | Car hire in Uganda</title>
 <meta name="description" content="Hire a car in Uganda, or put yours to work. Self-drive or with a DriveShare driver. Transparent UGX pricing before you book.">
 <meta name="theme-color" content="#FF5D00">
 <meta property="og:title" content="DriveShare — Car hire in Uganda">
@@ -860,7 +860,7 @@ function renderReceipt(){
   if (!b) return '';
   const c = cById(b.carId), h = uById(b.hirerId);
   return `<div class="modal-overlay" onclick="if(event.target===this)closeReceipt()"><div class="modal" role="dialog" aria-modal="true" aria-label="Receipt">
-    <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><img class="lm" src="ds-mark-light.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></div></div>
+    <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><img class="lm" src="ds-mark-light.svg" alt="" width="36" height="36"><span class="wm">Drive<span class="sh">Share</span></span></div></div>
     <div class="receipt-head"><div><div class="muted" style="font-size:12px">Receipt</div><div class="receipt-ref">${esc(b.ref || ('DS-' + _now.getFullYear() + '-' + b.id.replace('b','').padStart(5,'0')))}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Issued</div><div style="font-weight:600">${fmtDate(TODAY)}</div></div></div>
     <div class="line"><span>Hirer</span><b>${esc(h.name)}</b></div>
     <div class="line"><span>Car</span><b>${esc(c.make)}</b></div>
@@ -1100,7 +1100,7 @@ function publicView(){
   return `
     <header class="hero">
       <div class="shape s1"></div><div class="shape s2"></div>
-      <div class="nav"><div class="logo light"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></div>
+      <div class="nav"><div class="logo light"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36"><span class="wm">Drive<span class="sh">Share</span></span></div>
         <div class="row"><a class="btn outline sm" href="https://wa.me/${WA}" target="_blank" rel="noopener">WhatsApp</a><button class="btn outline sm" onclick="openAuth('login')">Log in</button><button class="btn sm" onclick="openAuth('signup')">Get started</button></div></div>
       <div class="in">
         <div>
@@ -1167,7 +1167,7 @@ function publicView(){
 function authView(){
   return `
     <div class="authbg"><div class="authwrap">
-      <button class="logo light" onclick="home()"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></button>
+      <button class="logo light" onclick="home()"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36"><span class="wm">Drive<span class="sh">Share</span></span></button>
       <div class="acard" data-mode="${S.authMode}">
         <div class="seg"><i></i><button type="button" onclick="setAuthMode('login')">Log in</button><button type="button" onclick="setAuthMode('signup')">Sign up</button></div>
         <div class="p-login">
