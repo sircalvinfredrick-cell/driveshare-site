@@ -9,7 +9,15 @@
 <meta property="og:title" content="DriveShare — Car hire in Uganda">
 <meta property="og:description" content="Self-drive or with a DriveShare driver. Prices in UGX, shown before you book.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23FF5D00'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Poppins,sans-serif' font-weight='700' font-size='17' fill='%23fff'%3ED%3C/text%3E%3C/svg%3E">
+<meta property="og:image" content="https://driveshare-site.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://driveshare-site.vercel.app/og-image.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -185,7 +193,7 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .side.c{width:88px}
 @media(min-width:900px){.side{display:flex}}
 .side-top{display:flex;align-items:center;gap:12px;padding:0 0 0 17px;margin-bottom:34px;height:44px;white-space:nowrap}
-.mark{width:42px;height:42px;border-radius:50%;background:var(--lime);color:#fff;display:grid;place-items:center;border:0;font:inherit;font-weight:700;font-size:18px;flex:0 0 auto;cursor:pointer;transition:transform .25s var(--spring)}
+.mark{width:42px;height:42px;border-radius:12px;background:none;color:#fff;display:grid;place-items:center;border:0;font:inherit;font-weight:700;font-size:18px;flex:0 0 auto;cursor:pointer;transition:transform .25s var(--spring)}
 .mark:active{transform:scale(.88)}
 .brandname{font-weight:600;font-size:18px;color:#fff;flex:1;min-width:0;overflow:hidden}
 .coll{width:30px;height:30px;margin-right:14px;border-radius:50%;border:0;background:var(--side-2);color:#fff;cursor:pointer;display:grid;place-items:center;flex:0 0 auto;transition:transform .2s var(--spring)}
@@ -270,6 +278,8 @@ html[data-theme="dark"] .notice{color:#f0c988}
 
 .logo{display:flex;gap:10px;align-items:center;font-weight:600;font-size:19px;background:none;border:0;padding:0;font-family:inherit;color:inherit;cursor:pointer}
 .logo i{width:34px;height:34px;border-radius:10px;background:var(--lime);display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff}
+.logo .lm{width:36px;height:36px;display:block;flex:0 0 auto}
+.sh{color:var(--lime)}
 .logo.light{color:#fff}
 .hero{background:var(--side);color:#fff;position:relative;overflow:hidden;border-radius:0 0 40px 40px}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:20px 24px;max-width:1160px;margin:auto;position:relative;z-index:2}
@@ -850,7 +860,7 @@ function renderReceipt(){
   if (!b) return '';
   const c = cById(b.carId), h = uById(b.hirerId);
   return `<div class="modal-overlay" onclick="if(event.target===this)closeReceipt()"><div class="modal" role="dialog" aria-modal="true" aria-label="Receipt">
-    <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><i>D</i>DriveShare</div></div>
+    <div style="text-align:center;margin-bottom:16px"><div class="logo" style="justify-content:center"><img class="lm" src="ds-mark-light.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></div></div>
     <div class="receipt-head"><div><div class="muted" style="font-size:12px">Receipt</div><div class="receipt-ref">${esc(b.ref || ('DS-' + _now.getFullYear() + '-' + b.id.replace('b','').padStart(5,'0')))}</div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Issued</div><div style="font-weight:600">${fmtDate(TODAY)}</div></div></div>
     <div class="line"><span>Hirer</span><b>${esc(h.name)}</b></div>
     <div class="line"><span>Car</span><b>${esc(c.make)}</b></div>
@@ -911,8 +921,8 @@ function buildShell(){
     <div class="shell">
       <aside class="side ${S.collapsed ? 'c' : ''}" id="side">
         <div class="side-top">
-          <button class="mark" title="Open or close the menu" onclick="toggleSide()">D</button>
-          <span class="brandname">DriveShare</span>
+          <button class="mark" title="Open or close the menu" onclick="toggleSide()"><img src="ds-mark.svg" alt="DriveShare" width="40" height="40" style="display:block"></button>
+          <span class="brandname">Drive<span class="sh">Share</span></span>
           <button class="coll" title="Collapse the menu" onclick="toggleSide()">${icon('chev')}</button>
         </div>
         <nav class="nvlist" id="nvlist"></nav>
@@ -1090,7 +1100,7 @@ function publicView(){
   return `
     <header class="hero">
       <div class="shape s1"></div><div class="shape s2"></div>
-      <div class="nav"><div class="logo light"><i>D</i>DriveShare</div>
+      <div class="nav"><div class="logo light"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></div>
         <div class="row"><a class="btn outline sm" href="https://wa.me/${WA}" target="_blank" rel="noopener">WhatsApp</a><button class="btn outline sm" onclick="openAuth('login')">Log in</button><button class="btn sm" onclick="openAuth('signup')">Get started</button></div></div>
       <div class="in">
         <div>
@@ -1157,7 +1167,7 @@ function publicView(){
 function authView(){
   return `
     <div class="authbg"><div class="authwrap">
-      <button class="logo light" onclick="home()"><i>D</i>DriveShare</button>
+      <button class="logo light" onclick="home()"><img class="lm" src="ds-mark.svg" alt="" width="36" height="36">Drive<span class="sh">Share</span></button>
       <div class="acard" data-mode="${S.authMode}">
         <div class="seg"><i></i><button type="button" onclick="setAuthMode('login')">Log in</button><button type="button" onclick="setAuthMode('signup')">Sign up</button></div>
         <div class="p-login">
