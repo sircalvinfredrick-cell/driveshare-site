@@ -18,6 +18,11 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DriveShare">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -394,6 +399,33 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .chip input:focus-visible + span{outline:2px solid var(--green);outline-offset:2px}
 .plate{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:12.5px;letter-spacing:.06em;padding:3px 9px;border-radius:7px;background:#FFD84D;color:#1A1616;border:1px solid rgba(0,0,0,.25)}
 textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);color:var(--ink);resize:vertical}
+
+/* ---- public search ---- */
+.pf{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}
+@media(min-width:760px){.pf{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pf label{font-size:12px;color:var(--muted);margin:0 0 4px;font-weight:500}
+.pf input,.pf select{margin:0}
+.cars .empty-state{grid-column:1/-1}
+.hero .btn.outline{border-color:rgba(255,255,255,.28)}
+/* ---- owner calendar ---- */
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.cal-head b{font-size:16px;font-weight:600}
+.cal-nav{display:flex;gap:6px}
+.cal-nav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.cal-nav button:hover{background:var(--soft)}
+.cal-nav .nx .ic{transform:rotate(180deg)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-w{font-size:11.5px;color:var(--muted);text-align:center;padding:4px 0;font-weight:500}
+.cal-d{aspect-ratio:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;display:grid;place-items:center;transition:background .15s,border-color .15s;font-variant-numeric:tabular-nums}
+.cal-d:hover:not(:disabled){border-color:var(--green)}
+.cal-d:disabled{opacity:.35;cursor:default}
+.cal-d.today{border-color:var(--ink)}
+.cal-d.booked{background:var(--lime);border-color:var(--lime);color:#fff}
+.cal-d.req{background:var(--soft);border:1px dashed var(--green);color:var(--ink)}
+.cal-d.blocked{background:var(--line);color:var(--muted);text-decoration:line-through}
+.cal-key{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:12.5px;color:var(--muted)}
+.cal-key span{display:inline-flex;align-items:center;gap:6px}
+.cal-key i{width:12px;height:12px;border-radius:4px;display:inline-block}
 </style>
 </head>
 <body>
@@ -495,6 +527,8 @@ const S = {
 };
 try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
 S.theme = document.documentElement.getAttribute('data-theme') || 'light';
+S.pubCars = []; S.pubBusy = []; S.pf = {city:'', type:'', from:'', to:''}; S.pendingCar = null;
+S.calMonth = TODAY.slice(0, 7); S.calCar = null;
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
 /* ============ HELPERS ============ */
@@ -514,10 +548,12 @@ const normalisePhone = raw => { let d = raw.replace(/[^\d+]/g, ''); if (d[0] ===
 const addDays = (s, n) => new Date(d2n(s) + n * 86400000).toISOString().slice(0, 10);
 const pickupMs = s => d2n(s) - 3 * 3600000; // midnight in Uganda (UTC+3)
 const HOLD = ['admin_review','accepted','confirmed','driver_assigned','active'];
+const blockedIn = (c, a, b) => !!c && (c.blocked || []).some(d => d >= a && d <= b);
 const carFree = (carId, start, end, skipId) => {
   const mine = skipId ? S.bookings.find(x => x.id === skipId) : null;
   return !S.bookings.some(b => b.carId === carId && b.id !== skipId && HOLD.includes(b.status) && b.start <= end && b.end >= start)
-    && !(S.busy || []).some(r => r.car_id === carId && r.start_date <= end && r.end_date >= start && !(mine && mine.carId === r.car_id && mine.start === r.start_date && mine.end === r.end_date));
+    && !(S.busy || []).some(r => r.car_id === carId && r.start_date <= end && r.end_date >= start && !(mine && mine.carId === r.car_id && mine.start === r.start_date && mine.end === r.end_date))
+    && !blockedIn(cById(carId), start, end);
 };
 const canFreeCancel = b => pickupMs(b.start) - Date.now() >= 48 * 3600000;
 const nextRef = () => 'DS-' + new Date().getFullYear() + '-' + String(184 + (S.seq - 100)).padStart(5, '0');
@@ -824,6 +860,18 @@ function addRole(r){
 }
 function toggleOnline(){ const u = me(); u.online = !u.online; S.msg = u.online ? 'You are online and can receive trips.' : 'You are offline.'; render(); }
 
+
+/* ============ INSTALL AS APP ============ */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!me()) render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; render(); });
+function installApp(){
+  if (!installEvt) return;
+  installEvt.prompt();
+  installEvt.userChoice.then(() => { installEvt = null; render(); }, () => {});
+}
+if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+
 /* ============ THEME, MENUS ============ */
 function toggleTheme(){
   const next = isDark() ? 'light' : 'dark';
@@ -897,13 +945,13 @@ function renderPolicy(){
 /* ============ SHELL ============ */
 let shellUser = null, shellRole = null, navT = null;
 const ROLE_ORDER = ['admin','owner','driver','hirer'];
-const TAB_ROLE = {browse:'hirer', trips:'hirer', cars:'owner', requests:'owner', earn:'owner', drive:'driver', dearn:'driver', approve:'admin', bookings:'admin', users:'admin', settings:'admin'};
+const TAB_ROLE = {browse:'hirer', trips:'hirer', cars:'owner', requests:'owner', calendar:'owner', earn:'owner', drive:'driver', dearn:'driver', approve:'admin', bookings:'admin', users:'admin', settings:'admin'};
 const ownsCars = u => S.cars.some(c => c.ownerId === u.id);
 function curTabs(){
   const u = me(), has = r => u.roles.includes(r), both = has('owner') && has('driver');
   const by = {
     admin: has('admin') ? [['approve','Approvals','shield'],['bookings','Bookings','cal'],['users','Users','users'],['settings','Settings','sliders']] : [],
-    owner: (has('owner') || ownsCars(u) ? [['cars','My cars','car']] : []).concat(has('owner') ? [['requests','Requests','inbox'],['earn', both ? 'Owner earnings' : 'Earnings','chart']] : []),
+    owner: (has('owner') || ownsCars(u) ? [['cars','My cars','car']] : []).concat(has('owner') ? [['requests','Requests','inbox'],['calendar','Calendar','cal'],['earn', both ? 'Owner earnings' : 'Earnings','chart']] : []),
     driver: has('driver') ? [['drive','Driver trips','trips'],['dearn', both ? 'Driver earnings' : 'Earnings','chart']] : [],
     hirer: has('hirer') ? [['browse','Find a car','search'],['trips','My trips','trips']] : []
   };
@@ -989,6 +1037,7 @@ function fillTopMenus(){
       </div>
       <button class="acct-item" onclick="closeMenus();navTo('profile')">${icon('user')} Account</button>
       <button class="acct-item" onclick="toggleTheme()">${icon(isDark() ? 'sun' : 'moon')} ${isDark() ? 'Light' : 'Dark'} mode</button>
+      ${installEvt ? `<button class="acct-item" onclick="closeMenus();installApp()">${icon('car')} Install app</button>` : ''}
       <div style="height:1px;background:var(--line);margin:6px 0"></div>
       <button class="acct-item" onclick="logout()" style="color:var(--bad)">${icon('logout')} Log out</button>
     </div>` : '');
@@ -1087,6 +1136,7 @@ function view(){
     case 'trips': return tripsView();
     case 'cars': return carsView();
     case 'requests': return requestsView();
+    case 'calendar': return calendarView();
     case 'earn': return earnView();
     case 'drive': return driveView();
     case 'dearn': return driverEarnView();
@@ -1099,9 +1149,52 @@ function view(){
   return '';
 }
 
+
+/* ============ PUBLIC BROWSING ============ */
+async function loadPublic(){
+  try {
+    const r = await sbRpc('public_cars', {}, false);
+    S.pubCars = Array.isArray(r) ? r.map(x => Object.assign({}, x.data, {id:x.id, city:x.city, type:x.type, daily:x.daily, status:'live'})) : [];
+  } catch(e){ S.pubCars = []; }
+  try { S.pubBusy = await sbRpc('busy_ranges', {}, false) || []; } catch(e){ S.pubBusy = []; }
+  if (!me() && S.page === 'home') render();
+}
+const pubFree = (c, a, b) => !(S.pubBusy || []).some(r => r.car_id === c.id && r.start_date <= b && r.end_date >= a) && !blockedIn(c, a, b);
+function pubList(){
+  const f = S.pf, from = f.from, to = f.to && f.to >= f.from ? f.to : f.from;
+  return S.pubCars.filter(c => (!f.city || c.city === f.city) && (!f.type || c.type === f.type) && (!from || pubFree(c, from, to)));
+}
+function pubCard(c){
+  const r = c.rating || {score:0, count:0};
+  return `<button class="card click" onclick="pubOpen('${esc(c.id)}')" aria-label="${esc(c.make)}, ${ugx(c.daily)} per day in ${esc(c.city)}" style="margin:0">
+    <div class="cimg">${carPic(c)}</div>
+    <div class="row between"><b>${esc(c.make)}</b></div>
+    <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${esc(c.type)} · ${c.seats || 5} seats</span>${r.count ? stars(r) : ''}</div>
+    <div class="row between" style="margin-top:14px"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'With driver' : 'Self-drive'}</span></div>
+  </button>`;
+}
+const pubResultsHtml = () => { const l = pubList(); return l.length ? l.map(pubCard).join('') : emptyState('No cars match', 'Try another city, car type or dates.', `<button class="btn ghost sm" onclick="pubClear()">Clear filters</button>`); };
+function pubSet(k, v){
+  S.pf[k] = v; if (k === 'from' && S.pf.to && S.pf.to < v) S.pf.to = v;
+  const box = document.getElementById('pubResults'); if (box) box.innerHTML = pubResultsHtml();
+  const t = document.getElementById('pubTo'); if (t){ t.min = S.pf.from || TODAY; t.value = S.pf.to; }
+}
+function pubClear(){ S.pf = {city:'', type:'', from:'', to:''}; render(); }
+function pubOpen(id){ S.pendingCar = id; S.filter.from = S.pf.from; S.filter.to = S.pf.to; openAuth('signup'); }
+function pubSearch(){
+  const cities = Array.from(new Set(S.pubCars.map(c => c.city))).sort(), types = Array.from(new Set(S.pubCars.map(c => c.type))).sort(), f = S.pf;
+  return `<section class="section" id="cars" style="padding-bottom:0"><h2 class="rv">Find a car</h2>
+    <div class="pf rv">
+      <div><label for="pfCity">City</label><select id="pfCity" onchange="pubSet('city',this.value)"><option value="">All cities</option>${cities.map(x => `<option ${f.city === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div><label for="pfType">Type</label><select id="pfType" onchange="pubSet('type',this.value)"><option value="">All types</option>${types.map(x => `<option ${f.type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div><label for="pfFrom">From</label><input id="pfFrom" type="date" min="${TODAY}" value="${f.from}" onchange="pubSet('from',this.value)"></div>
+      <div><label for="pfTo">Until</label><input id="pubTo" type="date" min="${f.from || TODAY}" value="${f.to}" onchange="pubSet('to',this.value)" aria-label="Until"></div>
+    </div>
+    <div class="cars" id="pubResults" style="margin-top:22px">${pubResultsHtml()}</div></section>`;
+}
+
 /* ============ PUBLIC ============ */
 function publicView(){
-  const live = S.cars.filter(c => c.status === 'live').slice(0, 3);
   return `
     <header class="hero">
       <div class="shape s1"></div><div class="shape s2"></div>
@@ -1111,7 +1204,7 @@ function publicView(){
         <div>
           <h1>Hire a car in Uganda. <span>Or put yours to work.</span></h1>
           <p class="lead">Self-drive or with a driver. Clear prices in UGX.</p>
-          <div class="row"><button class="btn" onclick="openAuth('signup')">Get started</button></div>
+          <div class="row"><button class="btn" onclick="openAuth('signup')">Get started</button>${S.pubCars.length ? '<a class="btn outline" href="#cars">Browse cars</a>' : ''}</div>
         </div>
         <div class="pcard">
           <div class="row between" style="align-items:flex-start">
@@ -1140,6 +1233,7 @@ function publicView(){
         </div>
       </div>
     </header>
+    ${S.pubCars.length ? pubSearch() : ''}
     <section class="section"><h2 class="rv">How it works</h2>
       <div class="grid3" style="margin-top:26px">
         ${[['search','Hirers','Pick your dates, choose self-drive or a DriveShare driver, and pay at least 50% to confirm.'],
@@ -1147,8 +1241,6 @@ function publicView(){
            ['trips','Drivers','Set your rate, receive assigned trips, and see your earnings clearly.']]
           .map(([ic, t, d], i) => `<div class="card rv" style="--d:${i}"><div class="ficon">${icon(ic)}</div><h3>${t}</h3><p class="muted">${d}</p></div>`).join('')}
       </div></section>
-    ${live.length ? `<section class="section" style="padding-top:0"><h2 class="rv">Cars available now</h2>
-      <div class="cars" style="margin-top:26px">${live.map((c, i) => `<div class="rv" style="--d:${i}">${carMini(c)}</div>`).join('')}</div></section>` : ''}
     <footer class="footer">
       <div class="foot-links">
         <button onclick="openPolicy('about')">About</button>
@@ -1156,6 +1248,7 @@ function publicView(){
         <button onclick="openPolicy('safety')">Safety</button>
         <a href="terms.html" target="_blank" rel="noopener">Terms</a>
         <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+        ${installEvt ? '<button onclick="installApp()">Install app</button>' : ''}
       </div>
       <div>© ${_now.getFullYear()} DriveShare</div>
     </footer>
@@ -1658,6 +1751,76 @@ function earnView(){
     <div class="card">${rows.length ? rows.map(b => `<div class="line"><span>${esc(cById(b.carId).make)} · ${fmtDate(b.start)}</span><span>${ugx(ownerNet(b))}</span></div>`).join('') : emptyState('Nothing earned yet', 'Completed trips will appear here.')}</div>`;
 }
 
+
+/* ============ OWNER CALENDAR ============ */
+const CAL_HOLD = ['admin_review','accepted','confirmed','driver_assigned','active'];
+function calState(c, ds){
+  const bks = S.bookings.filter(b => b.carId === c.id && b.start <= ds && b.end >= ds);
+  if (bks.some(b => CAL_HOLD.includes(b.status))) return 'booked';
+  if (bks.some(b => b.status === 'requested')) return 'req';
+  if ((c.blocked || []).includes(ds)) return 'blocked';
+  return '';
+}
+function calendarView(){
+  const mine = S.cars.filter(c => c.ownerId === me().id);
+  if (!mine.length) return `<h2>Calendar</h2>${emptyState('No cars yet', 'Add a car to manage its dates.', `<button class="btn dark sm" onclick="navTo('cars')">Add a car</button>`)}`;
+  let c = cById(S.calCar); if (!c || c.ownerId !== me().id) c = mine[0]; S.calCar = c.id;
+  const ym = S.calMonth, y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
+  const first = new Date(Date.UTC(y, m, 1)), lead = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const label = first.toLocaleDateString('en-GB', {month:'long', year:'numeric', timeZone:'UTC'});
+  let cells = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="cal-w">${d}</span>`).join('');
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  const NAME = {booked:'booked', req:'requested', blocked:'blocked'};
+  for (let d = 1; d <= dim; d++){
+    const ds = ym + '-' + _pad(d), st = calState(c, ds);
+    cells += `<button type="button" class="cal-d ${st} ${ds === TODAY ? 'today' : ''}" ${ds < TODAY ? 'disabled' : ''} onclick="calTap('${ds}')" aria-label="${fmtDate(ds)}${st ? ', ' + NAME[st] : ''}">${d}</button>`;
+  }
+  const trips = S.bookings.filter(b => b.carId === c.id && ['requested'].concat(CAL_HOLD).includes(b.status) && b.end >= TODAY).sort((a, b) => a.start < b.start ? -1 : 1);
+  const nBlocked = (c.blocked || []).filter(d => d >= TODAY).length;
+  return `<h2>Calendar</h2>
+    ${mine.length > 1 ? `<select onchange="calCarSet(this.value)" aria-label="Choose a car" style="margin-top:14px">${mine.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.make)}</option>`).join('')}</select>` : `<p class="muted" style="margin:4px 0 14px">${esc(c.make)}</p>`}
+    <div class="card">
+      <div class="cal-head"><b>${label}</b><div class="cal-nav"><button type="button" onclick="calMove(-1)" aria-label="Previous month">${icon('chev')}</button><button type="button" class="nx" onclick="calMove(1)" aria-label="Next month">${icon('chev')}</button></div></div>
+      <div class="cal-grid">${cells}</div>
+      <div class="cal-key"><span><i style="background:var(--lime)"></i>Booked</span><span><i style="border:1px dashed var(--green)"></i>Requested</span><span><i style="background:var(--line)"></i>Blocked</span></div>
+    </div>
+    <div class="card"><h3>Block dates</h3>
+      <form onsubmit="return calBlock(event)">
+        <div class="two"><div><label>From</label><input name="from" type="date" min="${TODAY}" required></div><div><label>Until</label><input name="to" type="date" min="${TODAY}" required></div></div>
+        <div class="row"><button class="btn dark">Block dates</button>${nBlocked ? `<button type="button" class="btn ghost" onclick="calClear()">Clear ${nBlocked} blocked day${nBlocked > 1 ? 's' : ''}</button>` : ''}</div>
+      </form>
+    </div>
+    <div class="card"><h3>Upcoming</h3>${trips.length ? trips.map(b => `<div class="row between" style="align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)"><div><b>${esc((uById(b.hirerId) || {}).name || 'Hirer')}</b><div class="muted">${fmtDate(b.start)} to ${fmtDate(b.end)} · ${modeText(b)}</div></div><span style="flex:none">${tag(b.status)}</span></div>`).join('') : '<p class="muted">No upcoming trips for this car.</p>'}</div>`;
+}
+function calCarSet(id){ S.calCar = id; render(); }
+function calMove(n){
+  const y = +S.calMonth.slice(0, 4), m = +S.calMonth.slice(5, 7) - 1 + n, d = new Date(Date.UTC(y, m, 1));
+  S.calMonth = d.getUTCFullYear() + '-' + _pad(d.getUTCMonth() + 1); render();
+}
+function calTap(ds){
+  const c = cById(S.calCar); if (!c || c.ownerId !== S.me || ds < TODAY) return;
+  const st = calState(c, ds);
+  if (st === 'booked' || st === 'req'){ S.msg = 'That day is part of a booking. Cancel or decline the booking first.'; return render(); }
+  c.blocked = st === 'blocked' ? (c.blocked || []).filter(x => x !== ds) : (c.blocked || []).concat(ds).sort();
+  render();
+}
+function calBlock(e){
+  e.preventDefault(); const f = e.target, c = cById(S.calCar);
+  if (!c || c.ownerId !== S.me) return false;
+  const a = f.from.value, b = f.to.value;
+  if (!a || !b || b < a){ S.msg = 'Please choose a start date and an end date after it.'; render(); return false; }
+  if (a < TODAY){ S.msg = 'Please choose dates from today onwards.'; render(); return false; }
+  if (calDays(a, b) > 366){ S.msg = 'Please block 12 months or less at a time.'; render(); return false; }
+  const add = []; for (let d = a; d <= b; d = addDays(d, 1)) if (!calState(c, d)) add.push(d);
+  c.blocked = Array.from(new Set((c.blocked || []).concat(add))).sort();
+  S.msg = add.length ? add.length + ' day' + (add.length > 1 ? 's' : '') + ' blocked.' : 'Those days already have a booking or are blocked.';
+  render(); return false;
+}
+function calClear(){
+  const c = cById(S.calCar); if (!c || c.ownerId !== S.me) return;
+  c.blocked = (c.blocked || []).filter(d => d < TODAY); S.msg = 'Blocked days cleared.'; render();
+}
+
 /* ============ DRIVER ============ */
 function driveView(){
   const u = me();
@@ -2112,14 +2275,16 @@ async function enter(tab, msg){
   await loadAll();
   if (!S.users.some(u => u.id === sess.user.id)){ const e = new Error('Profile missing'); e.profileMissing = true; throw e; }
   S.me = sess.user.id; S.role = null; S.tab = tab || 'home'; S.page = 'home'; S.anim = true; S.pop = true;
+  const pc = S.pendingCar; S.pendingCar = null;
   if (msg) S.msg = msg;
   closeMenus(); startPolling(); render();
+  if (pc && cById(pc) && (!tab || tab === 'browse')) openCar(pc);
 }
 function doLogout(){
   sess = null; try { localStorage.removeItem('ds_sb'); } catch(e){}
   clearInterval(pollTimer); clearTimeout(syncTimer);
   S.me = null; S.idSubs = []; S.docView = null; S.users = []; S.cars = []; S.bookings = []; S.support = []; S.notifications = []; S.log = []; S.busy = [];
-  S.page = 'home'; S.anim = true; closeMenus(); render();
+  S.page = 'home'; S.anim = true; closeMenus(); render(); loadPublic();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 (async function boot(){
@@ -2132,7 +2297,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
       else { console.error(err); }
     }
   }
-  render();
+  render(); loadPublic();
 })();
 </script>
 </body>
