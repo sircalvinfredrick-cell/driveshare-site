@@ -7,7 +7,7 @@
 <meta name="description" content="Hire a car in Uganda, or put yours to work. Self-drive or with a DriveShare driver. Transparent UGX pricing before you book.">
 <meta name="theme-color" content="#0A1020">
 <meta property="og:title" content="DriveShare — Car hire in Uganda">
-<meta property="og:description" content="Self-drive or with a DriveShare driver. Prices in UGX, shown before you book.">
+<meta property="og:description" content="Self-drive or with a DriveShare driver.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://driveshare-site.vercel.app/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -407,6 +407,48 @@ textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:14px
 .pf input,.pf select{margin:0}
 .cars .empty-state{grid-column:1/-1}
 .hero .btn.outline{border-color:rgba(255,255,255,.28)}
+/* ---- car tiles ---- */
+.card.ctile{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.cpic{position:relative;display:block;width:100%;border:0;padding:0;background:var(--soft);cursor:pointer;font:inherit}
+.ctile .cimg{height:190px;margin:0;border-radius:0}
+.ctile .cimg .ic{width:96px;height:96px}
+.cbadge{position:absolute;top:12px;left:12px;background:var(--card);color:var(--ink);font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;box-shadow:var(--sh-1)}
+.cbadge+.cbadge{top:44px}
+.cbadge.warn{background:var(--warn-bg);color:var(--warn)}
+.cbody{padding:16px 18px 18px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.crow b{font-size:17px;font-weight:600}
+.rt{font-size:14px;font-weight:600;white-space:nowrap}
+.rt i{color:#E5A100;font-style:normal;margin-right:4px}
+.cmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.cmeta span{display:inline-flex;align-items:center;gap:5px}
+.cmeta .ic{width:14px;height:14px}
+.cfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.cfoot b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.cfoot small{color:var(--muted);font-size:12.5px;font-weight:500}
+.btn.outline-d{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.outline-d:hover{border-color:var(--ink);box-shadow:none}
+/* ---- search ---- */
+.srch{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 14px 0;box-shadow:var(--sh-1);overflow:hidden}
+.sgm{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
+.sgm button{border:0;background:none;font:inherit;font-weight:600;font-size:13.5px;color:var(--muted);padding:10px;border-radius:11px;cursor:pointer;transition:background .2s,color .2s}
+.sgm button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh-1)}
+.sfs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sf{display:flex;align-items:center;gap:10px;padding:11px 12px;min-width:0;text-align:left;cursor:pointer;background:none;border:0;font:inherit;color:var(--ink)}
+.sf+.sf{border-left:1px solid var(--line)}
+.sf>.ic{color:var(--green);flex:none}
+.sf small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;line-height:1.3}
+.sf b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;min-height:0;height:auto;width:100%;font:inherit;font-size:14px;font-weight:600;color:var(--ink);box-shadow:none;cursor:pointer;text-overflow:ellipsis}
+.sf select:focus{outline:none;box-shadow:none}
+.sf:focus-within{background:var(--soft)}
+.ttabs{display:flex;gap:22px;overflow-x:auto;border-top:1px solid var(--line);margin:14px -14px 0;padding:12px 14px 0;scrollbar-width:none}
+.ttabs::-webkit-scrollbar{display:none}
+.ttabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;font:inherit;font-size:14px;font-weight:500;color:var(--muted);padding:2px 0 12px;cursor:pointer}
+.ttabs button.on{color:var(--ink);font-weight:600;border-bottom-color:var(--green)}
+.rng{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.rng .cal-d.sel{background:var(--lime);border-color:var(--lime);color:#fff}
+.rng .cal-d.inr{background:var(--soft);border-color:var(--soft);border-radius:6px}
 /* ---- owner calendar ---- */
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
 .cal-head b{font-size:16px;font-weight:600}
@@ -488,6 +530,9 @@ const P = {
   chart:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
   shield:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M6 8h6"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.6 0 4.2 1.6 4.5 4.5"/>',
   sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/>',
@@ -518,7 +563,7 @@ const carIcon = type => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke=
 const S = {
   me:null, idSubs:[], docView:null, role:null, tab:'home', page:'home', authMode:'login', carId:null, draft:null, msg:'', seq:100,
   anim:true, pop:false, collapsed:false,
-  filter:{city:'', type:'', from:'', to:''}, log:[], support:[],
+  filter:{city:'', type:'', from:'', to:'', mode:'self'}, log:[], support:[],
   bellOpen:false, acctOpen:false,
   receiptId:null, policy:null, payMethod:'mtn',
   notifications:[],
@@ -527,7 +572,7 @@ const S = {
 };
 try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
 S.theme = document.documentElement.getAttribute('data-theme') || 'light';
-S.pubCars = []; S.pubBusy = []; S.pf = {city:'', type:'', from:'', to:''}; S.pendingCar = null;
+S.pubCars = []; S.pubBusy = []; S.pendingCar = null; S.rp = {open:false, month:TODAY.slice(0, 7)};
 S.calMonth = TODAY.slice(0, 7); S.calCar = null;
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
@@ -683,14 +728,22 @@ async function addPhotos(id, input){
     S.msg = 'Photos added.'; render();
   } catch(e){ S.msg = 'Please choose JPG or PNG images under 15 MB.'; render(); }
 }
-function carMini(c, st){
-  return `<button class="card click" onclick="openCar('${c.id}')" aria-label="${esc(c.make)}, ${ugx(c.daily)} per day in ${esc(c.city)}" style="${st||'margin:0'}">
-    <div class="cimg">${carPic(c)}</div>
-    <div class="row between"><b>${esc(c.make)}</b>${c.insured ? '' : '<span class="tag warn">Not insured</span>'}</div>
-    <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${c.type} · ${c.seats} seats</span>${stars(c.rating)}</div>
-    <div class="row between" style="margin-top:14px"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'With driver' : 'Self-drive'}</span></div>
-  </button>`;
+function carTile(c, open, st){
+  const r = c.rating || {score:0, count:0};
+  const bits = [['pin', c.city], ['users', (c.seats || 5) + ' seats'], ['fuel', c.fuel], ['gear', c.trans]].filter(x => x[1]);
+  return `<article class="card ctile" style="${st || 'margin:0'}">
+    <button type="button" class="cpic" onclick="${open}" aria-label="${esc(c.make)} in ${esc(c.city)}, ${ugx(c.daily)} per day">
+      <div class="cimg">${carPic(c)}</div>
+      <span class="cbadge">${c.driverOk ? 'With driver' : 'Self-drive'}</span>${c.insured === false ? '<span class="cbadge warn">Not insured</span>' : ''}
+    </button>
+    <div class="cbody">
+      <div class="crow"><b>${esc(c.make)}</b>${r.count ? `<span class="rt"><i>★</i>${Number(r.score).toFixed(1)}</span>` : ''}</div>
+      <div class="cmeta">${bits.map(x => `<span>${icon(x[0])}${esc(x[1])}</span>`).join('')}</div>
+      <div class="cfoot"><div><b>${ugx(c.daily)}</b><small> / day</small></div><button type="button" class="btn outline-d sm" onclick="${open}">Book now</button></div>
+    </div>
+  </article>`;
 }
+function carMini(c, st){ return carTile(c, `openCar('${c.id}')`, st); }
 function tripRow(b){
   const c = cById(b.carId);
   return `<div class="line"><div><b>${esc(c.make)}</b><div class="muted">${fmtDate(b.start)} · ${modeText(b)}</div></div>
@@ -1160,38 +1213,8 @@ async function loadPublic(){
   if (!me() && S.page === 'home') render();
 }
 const pubFree = (c, a, b) => !(S.pubBusy || []).some(r => r.car_id === c.id && r.start_date <= b && r.end_date >= a) && !blockedIn(c, a, b);
-function pubList(){
-  const f = S.pf, from = f.from, to = f.to && f.to >= f.from ? f.to : f.from;
-  return S.pubCars.filter(c => (!f.city || c.city === f.city) && (!f.type || c.type === f.type) && (!from || pubFree(c, from, to)));
-}
-function pubCard(c){
-  const r = c.rating || {score:0, count:0};
-  return `<button class="card click" onclick="pubOpen('${esc(c.id)}')" aria-label="${esc(c.make)}, ${ugx(c.daily)} per day in ${esc(c.city)}" style="margin:0">
-    <div class="cimg">${carPic(c)}</div>
-    <div class="row between"><b>${esc(c.make)}</b></div>
-    <div class="row between" style="margin-top:4px"><span class="muted">${esc(c.city)} · ${esc(c.type)} · ${c.seats || 5} seats</span>${r.count ? stars(r) : ''}</div>
-    <div class="row between" style="margin-top:14px"><b>${ugx(c.daily)}/day</b><span class="muted">${c.driverOk ? 'With driver' : 'Self-drive'}</span></div>
-  </button>`;
-}
-const pubResultsHtml = () => { const l = pubList(); return l.length ? l.map(pubCard).join('') : emptyState('No cars match', 'Try another city, car type or dates.', `<button class="btn ghost sm" onclick="pubClear()">Clear filters</button>`); };
-function pubSet(k, v){
-  S.pf[k] = v; if (k === 'from' && S.pf.to && S.pf.to < v) S.pf.to = v;
-  const box = document.getElementById('pubResults'); if (box) box.innerHTML = pubResultsHtml();
-  const t = document.getElementById('pubTo'); if (t){ t.min = S.pf.from || TODAY; t.value = S.pf.to; }
-}
-function pubClear(){ S.pf = {city:'', type:'', from:'', to:''}; render(); }
-function pubOpen(id){ S.pendingCar = id; S.filter.from = S.pf.from; S.filter.to = S.pf.to; openAuth('signup'); }
-function pubSearch(){
-  const cities = Array.from(new Set(S.pubCars.map(c => c.city))).sort(), types = Array.from(new Set(S.pubCars.map(c => c.type))).sort(), f = S.pf;
-  return `<section class="section" id="cars" style="padding-bottom:0"><h2 class="rv">Find a car</h2>
-    <div class="pf rv">
-      <div><label for="pfCity">City</label><select id="pfCity" onchange="pubSet('city',this.value)"><option value="">All cities</option>${cities.map(x => `<option ${f.city === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-      <div><label for="pfType">Type</label><select id="pfType" onchange="pubSet('type',this.value)"><option value="">All types</option>${types.map(x => `<option ${f.type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-      <div><label for="pfFrom">From</label><input id="pfFrom" type="date" min="${TODAY}" value="${f.from}" onchange="pubSet('from',this.value)"></div>
-      <div><label for="pfTo">Until</label><input id="pubTo" type="date" min="${f.from || TODAY}" value="${f.to}" onchange="pubSet('to',this.value)" aria-label="Until"></div>
-    </div>
-    <div class="cars" id="pubResults" style="margin-top:22px">${pubResultsHtml()}</div></section>`;
-}
+function pubCard(c){ return carTile(c, `pubOpen('${esc(c.id)}')`); }
+function pubOpen(id){ S.pendingCar = id; openAuth('signup'); }
 
 /* ============ PUBLIC ============ */
 function publicView(){
@@ -1203,7 +1226,7 @@ function publicView(){
       <div class="in">
         <div>
           <h1>Hire a car in Uganda. <span>Or put yours to work.</span></h1>
-          <p class="lead">Self-drive or with a driver. Clear prices in UGX.</p>
+          <p class="lead">Self-drive or with a driver.</p>
           <div class="row"><button class="btn" onclick="openAuth('signup')">Get started</button>${S.pubCars.length ? '<a class="btn outline" href="#cars">Browse cars</a>' : ''}</div>
         </div>
         <div class="pcard">
@@ -1233,7 +1256,9 @@ function publicView(){
         </div>
       </div>
     </header>
-    ${S.pubCars.length ? pubSearch() : ''}
+    ${S.pubCars.length ? `<section class="section" id="cars" style="padding-bottom:0"><h2 class="rv">Find a car</h2>
+      <div class="srch rv" id="srch" style="margin-top:18px">${searchPanel()}</div>
+      <div class="cars" id="results" style="margin-top:22px">${searchResults()}</div></section>` : ''}
     <section class="section"><h2 class="rv">How it works</h2>
       <div class="grid3" style="margin-top:26px">
         ${[['search','Hirers','Pick your dates, choose self-drive or a DriveShare driver, and pay at least 50% to confirm.'],
@@ -1469,25 +1494,78 @@ function assignBlock(){
 }
 
 /* ============ HIRER ============ */
-function setFilter(k, v){ S.filter[k] = v; render(); }
-function clearFilters(){ S.filter = {city:'', type:'', from:'', to:''}; render(); }
-function browseView(){
+function setFilter(k, v){ S.filter[k] = v; if (k === 'from' && S.filter.to && S.filter.to < v) S.filter.to = v; srchRefresh(); }
+function clearFilters(){ S.filter = {city:'', type:'', from:'', to:'', mode:'self'}; S.rp.open = false; srchRefresh(); }
+function srchRefresh(){
+  const a = document.getElementById('srch'), r = document.getElementById('results');
+  if (a && r){ a.innerHTML = searchPanel(); r.innerHTML = searchResults(); } else render();
+}
+function rpToggle(){ S.rp.open = !S.rp.open; if (S.rp.open && S.filter.from) S.rp.month = S.filter.from.slice(0, 7); srchRefresh(); }
+function rpMove(n){
+  const d = new Date(Date.UTC(+S.rp.month.slice(0, 4), +S.rp.month.slice(5, 7) - 1 + n, 1));
+  S.rp.month = d.getUTCFullYear() + '-' + _pad(d.getUTCMonth() + 1); srchRefresh();
+}
+function rpTap(ds){
   const f = S.filter;
-  const from = f.from, to = f.to && f.to >= f.from ? f.to : f.from;
-  const cars = S.cars.filter(c => c.status === 'live' && (!f.city || c.city === f.city) && (!f.type || c.type === f.type) && (!from || carFree(c.id, from, to)));
-  return `<h2>Find a car</h2><div style="height:14px"></div>
-    <div class="two">
-      <select onchange="setFilter('city',this.value)" aria-label="Filter by city"><option value="">All cities</option>${CITIES.map(c => `<option ${f.city === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <select onchange="setFilter('type',this.value)" aria-label="Filter by type"><option value="">All types</option>${['Saloon','SUV','Van','4x4','Pickup'].map(t => `<option ${f.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+  if (!f.from || f.to){ f.from = ds; f.to = ''; }
+  else if (ds < f.from){ f.from = ds; }
+  else { f.to = ds; S.rp.open = false; }
+  srchRefresh();
+}
+function rpClear(){ S.filter.from = ''; S.filter.to = ''; S.rp.open = false; srchRefresh(); }
+const dayMon = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'UTC'});
+function rangeLabel(f){
+  if (!f.from) return 'Add dates';
+  if (!f.to) return dayMon(f.from);
+  const a = dayMon(f.from), b = dayMon(f.to);
+  return a.split(' ')[1] === b.split(' ')[1] ? a.split(' ')[0] + ' – ' + b : a + ' – ' + b;
+}
+function searchResults(){
+  const f = S.filter, from = f.from, to = f.to && f.to >= f.from ? f.to : f.from, pub = !me();
+  const pool = pub ? S.pubCars : S.cars.filter(c => c.status === 'live');
+  const list = pool.filter(c => (!f.city || c.city === f.city) && (!f.type || c.type === f.type) && (f.mode !== 'driver' || c.driverOk)
+    && (!from || (pub ? pubFree(c, from, to) : carFree(c.id, from, to))));
+  return list.length ? list.map(c => pub ? pubCard(c) : carMini(c)).join('') : emptyState('No cars match', 'Try another city, car type or dates.', `<button class="btn ghost sm" onclick="clearFilters()">Clear filters</button>`);
+}
+function searchPanel(){
+  const f = S.filter, pool = me() ? S.cars.filter(c => c.status === 'live') : S.pubCars;
+  let cities = Array.from(new Set(pool.map(c => c.city))).sort(); if (f.city && !cities.includes(f.city)) cities.push(f.city);
+  const types = ['SUV','Saloon','Luxury','4x4','Van','Pickup'], TL = {SUV:'SUVs', Van:'Vans'};
+  let rng = '';
+  if (S.rp.open){
+    const ym = S.rp.month, y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
+    const first = new Date(Date.UTC(y, m, 1)), lead = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    let cells = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="cal-w">${d}</span>`).join('');
+    for (let i = 0; i < lead; i++) cells += '<span></span>';
+    for (let d = 1; d <= dim; d++){
+      const ds = ym + '-' + _pad(d), edge = ds === f.from || ds === f.to, mid = f.from && f.to && ds > f.from && ds < f.to;
+      cells += `<button type="button" class="cal-d ${edge ? 'sel' : mid ? 'inr' : ''} ${ds === TODAY ? 'today' : ''}" ${ds < TODAY ? 'disabled' : ''} onclick="rpTap('${ds}')" aria-label="${fmtDate(ds)}">${d}</button>`;
+    }
+    rng = `<div class="rng"><div class="cal-head"><b>${first.toLocaleDateString('en-GB', {month:'long', year:'numeric', timeZone:'UTC'})}</b><div class="cal-nav"><button type="button" onclick="rpMove(-1)" aria-label="Previous month">${icon('chev')}</button><button type="button" class="nx" onclick="rpMove(1)" aria-label="Next month">${icon('chev')}</button></div></div>
+      <div class="cal-grid">${cells}</div>
+      <div class="row between" style="margin-top:14px;align-items:center"><span class="muted">${f.from && !f.to ? 'Now pick your return day' : 'Pick your first day, then your last'}</span>${f.from ? '<button type="button" class="link" onclick="rpClear()">Clear</button>' : ''}</div></div>`;
+  }
+  return `<div class="sgm" role="group" aria-label="How do you want to drive">
+      <button type="button" class="${f.mode !== 'driver' ? 'on' : ''}" onclick="setFilter('mode','self')">Self-drive</button>
+      <button type="button" class="${f.mode === 'driver' ? 'on' : ''}" onclick="setFilter('mode','driver')">With driver</button>
     </div>
-    <div class="two"><div><label>Free from</label><input type="date" min="${TODAY}" value="${f.from}" onchange="setFilter('from',this.value)"></div><div><label>Until</label><input type="date" min="${f.from || TODAY}" value="${f.to}" onchange="setFilter('to',this.value)"></div></div>
-    <div class="cars">${cars.length ? cars.map(c => carMini(c)).join('') : emptyState('No cars match', 'Try another city, car type or dates.', `<button class="btn ghost sm" onclick="clearFilters()">Clear filters</button>`)}</div>`;
+    <div class="sfs">
+      <label class="sf">${icon('pin')}<span style="min-width:0;flex:1"><small>Where</small><select onchange="setFilter('city',this.value)" aria-label="City"><option value="">All cities</option>${cities.map(c => `<option ${f.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></span></label>
+      <button type="button" class="sf" onclick="rpToggle()" aria-expanded="${S.rp.open}">${icon('cal')}<span style="min-width:0;flex:1"><small>Dates</small><b>${rangeLabel(f)}</b></span></button>
+    </div>${rng}
+    <div class="ttabs" role="tablist" aria-label="Car type"><button type="button" role="tab" aria-selected="${!f.type}" class="${!f.type ? 'on' : ''}" onclick="setFilter('type','')">All cars</button>${types.map(t => `<button type="button" role="tab" aria-selected="${f.type === t}" class="${f.type === t ? 'on' : ''}" onclick="setFilter('type','${t}')">${TL[t] || t}</button>`).join('')}</div>`;
+}
+
+function browseView(){
+  return `<h2>Find a car</h2><div style="height:14px"></div>
+    <div class="srch" id="srch">${searchPanel()}</div>
+    <div class="cars" id="results" style="margin-top:20px">${searchResults()}</div>`;
 }
 function openCar(id){
   S.carId = id; S.photoIdx = 0; S.tab = 'car'; S.anim = true; S.payMethod = 'mtn';
   const s0 = S.filter.from && S.filter.from >= TODAY ? S.filter.from : addDays(TODAY, 1);
   const e0 = S.filter.to && S.filter.to >= s0 ? S.filter.to : addDays(s0, 1);
-  S.draft = {mode:'self', zone:'town', start:s0, end:e0, dest:'', pickup:'Kololo', pickupOther:''};
+  S.draft = {mode:(S.filter.mode === 'driver' && (cById(id) || {}).driverOk) ? 'driver' : 'self', zone:'town', start:s0, end:e0, dest:'', pickup:'Kololo', pickupOther:''};
   render();
 }
 function draftSet(k, v){
@@ -1654,7 +1732,7 @@ function carsView(){
       <form onsubmit="addCar(event)">
         <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
         <div class="two">
-          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
+          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Luxury</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
           <div><label>Gearbox</label><select name="trans"><option>Automatic</option><option>Manual</option></select></div>
           <div><label>Seats</label><input name="seats" type="number" min="2" value="5"></div>
           <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
@@ -1690,7 +1768,7 @@ function listCarView(){
       <form onsubmit="addCar(event)">
         <label>Make and model</label><input name="make" required placeholder="e.g. Toyota Vitz">
         <div class="two">
-          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
+          <div><label>Type</label><select name="type"><option>Saloon</option><option>SUV</option><option>Luxury</option><option>Van</option><option>4x4</option><option>Pickup</option></select></div>
           <div><label>Gearbox</label><select name="trans"><option>Automatic</option><option>Manual</option></select></div>
           <div><label>Seats</label><input name="seats" type="number" min="2" value="5"></div>
           <div><label>City</label><select name="city">${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
