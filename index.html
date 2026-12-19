@@ -420,10 +420,9 @@ textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:14px
 .crow b{font-size:17px;font-weight:600}
 .rt{font-size:14px;font-weight:600;white-space:nowrap}
 .rt i{color:#E5A100;font-style:normal;margin-right:4px}
-.cmeta{display:flex;flex-wrap:nowrap;gap:14px;margin-top:8px;font-size:12.5px;color:var(--muted);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-.cmeta::-webkit-scrollbar{display:none}
-.cmeta span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:0 0 auto}
-.cmeta .ic{width:14px;height:14px}
+.cmeta{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:8px;font-size:12px;color:var(--muted);padding-bottom:2px}
+.cmeta span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:0 0 auto}
+.cmeta .ic{width:13px;height:13px}
 .cfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .cfoot b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .cfoot small{color:var(--muted);font-size:12.5px;font-weight:500}
@@ -440,9 +439,11 @@ textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:14px
 .sf>.ic{color:var(--green);flex:none}
 .sf small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;line-height:1.3}
 .sf b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;min-height:0;height:auto;width:100%;font:inherit;font-size:14px;font-weight:600;color:var(--ink);box-shadow:none;cursor:pointer;text-overflow:ellipsis}
-.sf select:focus{outline:none;box-shadow:none}
 .sf:focus-within{background:var(--soft)}
+.city-pop{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;gap:2px;background:var(--card)}
+.city-opt{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:500;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:left;transition:background .15s}
+.city-opt:hover{background:var(--soft)}
+.city-opt.on{background:rgba(36,86,230,.1);color:var(--green);font-weight:600}
 .ttabs{display:flex;gap:22px;overflow-x:auto;border-top:1px solid var(--line);margin:14px -14px 0;padding:12px 14px 0;scrollbar-width:none}
 .ttabs::-webkit-scrollbar{display:none}
 .ttabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;font:inherit;font-size:14px;font-weight:500;color:var(--muted);padding:2px 0 12px;cursor:pointer}
@@ -487,7 +488,7 @@ const WA = '256704111333';
 const DEPOSIT = 200000;
 const ERR_RE = /^(No account|Usernames need|That |Enter |Add |Self-drive needs|The return|No approved|Fill |Please |Invalid )/;
 const ugx = n => 'UGX ' + Math.round(n).toLocaleString('en-US');
-const CITIES = ['Kampala','Entebbe','Jinja','Mbarara','Gulu','Mbale','Fort Portal','Masaka'];
+const CITIES = ['Kampala','Entebbe'];
 const PICKUPS = ['Kololo','Ntinda','Bugolobi','Entebbe Airport','Other'];
 const MONTHS = ['Jul','Aug','Sep','Oct','Nov','Dec'];
 const HIST_HIRER = [180000, 0, 520000, 240000, 0];
@@ -573,7 +574,7 @@ const S = {
 };
 try { S.collapsed = localStorage.getItem('ds_side') === '1'; } catch (e) {}
 S.theme = document.documentElement.getAttribute('data-theme') || 'light';
-S.pubCars = []; S.pubBusy = []; S.pendingCar = null; S.rp = {open:false, month:TODAY.slice(0, 7)};
+S.pubCars = []; S.pubBusy = []; S.pendingCar = null; S.rp = {open:false, cityOpen:false, month:TODAY.slice(0, 7)};
 S.calMonth = TODAY.slice(0, 7); S.calCar = null;
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
@@ -744,7 +745,7 @@ async function addPhotos(id, input){
 function carTile(c, open, st){
   const r = c.rating || {score:0, count:0};
   const fuel = c.fuel || 'Petrol';
-  const trans = c.trans || 'Automatic';
+  const rawTrans = c.trans || 'Automatic'; const trans = rawTrans === 'Automatic' ? 'Auto' : rawTrans;
   const bits = [['pin', c.city], ['users', (c.seats || 5) + ' seats'], ['fuel', fuel], ['gear', trans]].filter(x => x[1]);
   return `<article class="card ctile" style="${st || 'margin:0'}">
     <button type="button" class="cpic" onclick="${open}" aria-label="${esc(c.make)} in ${esc(c.city)}, ${ugx(c.daily)} per day">
@@ -1510,12 +1511,14 @@ function assignBlock(){
 
 /* ============ HIRER ============ */
 function setFilter(k, v){ S.filter[k] = v; if (k === 'from' && S.filter.to && S.filter.to < v) S.filter.to = v; srchRefresh(); }
-function clearFilters(){ S.filter = {city:'', type:'', from:'', to:'', mode:'self'}; S.rp.open = false; srchRefresh(); }
+function clearFilters(){ S.filter = {city:'', type:'', from:'', to:'', mode:'self'}; S.rp.open = false; S.rp.cityOpen = false; srchRefresh(); }
 function srchRefresh(){
   const a = document.getElementById('srch'), r = document.getElementById('results');
   if (a && r){ a.innerHTML = searchPanel(); r.innerHTML = searchResults(); } else render();
 }
-function rpToggle(){ S.rp.open = !S.rp.open; if (S.rp.open && S.filter.from) S.rp.month = S.filter.from.slice(0, 7); srchRefresh(); }
+function cityToggle(){ S.rp.cityOpen = !S.rp.cityOpen; if (S.rp.cityOpen) S.rp.open = false; srchRefresh(); }
+function pickCity(v){ S.filter.city = v; S.rp.cityOpen = false; srchRefresh(); }
+function rpToggle(){ S.rp.open = !S.rp.open; if (S.rp.open){ S.rp.cityOpen = false; if (S.filter.from) S.rp.month = S.filter.from.slice(0, 7); } srchRefresh(); }
 function rpMove(n){
   const d = new Date(Date.UTC(+S.rp.month.slice(0, 4), +S.rp.month.slice(5, 7) - 1 + n, 1));
   S.rp.month = d.getUTCFullYear() + '-' + _pad(d.getUTCMonth() + 1); srchRefresh();
@@ -1544,7 +1547,7 @@ function searchResults(){
 }
 function searchPanel(){
   const f = S.filter, pool = me() ? S.cars.filter(c => c.status === 'live') : S.pubCars;
-  let cities = Array.from(new Set(pool.map(c => c.city))).sort(); if (f.city && !cities.includes(f.city)) cities.push(f.city);
+  let cities = [...CITIES]; if (f.city && !cities.includes(f.city)) cities.push(f.city);
   const types = ['SUV','Saloon','Luxury','4x4','Van','Pickup'], TL = {SUV:'SUVs', Van:'Vans'};
   let rng = '';
   if (S.rp.open){
@@ -1565,9 +1568,12 @@ function searchPanel(){
       <button type="button" class="${f.mode === 'driver' ? 'on' : ''}" onclick="setFilter('mode','driver')">With driver</button>
     </div>
     <div class="sfs">
-      <label class="sf">${icon('pin')}<span style="min-width:0;flex:1"><small>Where</small><select onchange="setFilter('city',this.value)" aria-label="City"><option value="">All cities</option>${cities.map(c => `<option ${f.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></span></label>
+      <button type="button" class="sf" onclick="cityToggle()" aria-expanded="${!!S.rp.cityOpen}">${icon('pin')}<span style="min-width:0;flex:1"><small>Where</small><b>${esc(f.city || 'All cities')}</b></span></button>
       <button type="button" class="sf" onclick="rpToggle()" aria-expanded="${S.rp.open}">${icon('cal')}<span style="min-width:0;flex:1"><small>Dates</small><b>${rangeLabel(f)}</b></span></button>
-    </div>${rng}
+    </div>${S.rp.cityOpen ? `<div class="city-pop" role="listbox" aria-label="City">
+      <button type="button" class="city-opt ${!f.city ? 'on' : ''}" onclick="pickCity('')">All cities${!f.city ? ' ✓' : ''}</button>
+      ${cities.map(c => `<button type="button" class="city-opt ${f.city === c ? 'on' : ''}" onclick="pickCity('${esc(c)}')">${esc(c)}${f.city === c ? ' ✓' : ''}</button>`).join('')}
+    </div>` : ''}${rng}
     <div class="ttabs" role="tablist" aria-label="Car type"><button type="button" role="tab" aria-selected="${!f.type}" class="${!f.type ? 'on' : ''}" onclick="setFilter('type','')">All cars</button>${types.map(t => `<button type="button" role="tab" aria-selected="${f.type === t}" class="${f.type === t ? 'on' : ''}" onclick="setFilter('type','${t}')">${TL[t] || t}</button>`).join('')}</div>`;
 }
 
