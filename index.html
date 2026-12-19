@@ -313,7 +313,7 @@ html[data-theme="dark"] .notice{color:#f0c988}
 .foot-links{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-bottom:16px;font-size:13px}
 .foot-links button,.foot-links a{color:var(--hero-lead);background:none;border:0;font:inherit;cursor:pointer;padding:0;text-decoration:none}
 .foot-links button:hover,.foot-links a:hover{color:#fff}
-.wa-float{position:fixed;bottom:24px;right:18px;z-index:40;width:54px;height:54px;border-radius:50%;background:#0E1726;color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px rgba(10,16,32,.35);border:1px solid rgba(255,255,255,.14);border:0;cursor:pointer;transition:transform .2s var(--spring)}
+.wa-float{position:fixed;bottom:24px;right:18px;z-index:40;width:54px;height:54px;border-radius:50%;background:#0E1726;color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px rgba(10,16,32,.35);border:1px solid rgba(255,255,255,.14);cursor:pointer;transition:transform .2s var(--spring)}
 .wa-float:hover{transform:scale(1.06)}
 .wa-float .ic{width:26px;height:26px}
 @media(max-width:899px){.wa-float{width:48px;height:48px;bottom:18px;right:14px}}
@@ -730,7 +730,9 @@ async function addPhotos(id, input){
 }
 function carTile(c, open, st){
   const r = c.rating || {score:0, count:0};
-  const bits = [['pin', c.city], ['users', (c.seats || 5) + ' seats'], ['fuel', c.fuel], ['gear', c.trans]].filter(x => x[1]);
+  const fuel = c.fuel || 'Petrol';
+  const trans = c.trans || 'Automatic';
+  const bits = [['pin', c.city], ['users', (c.seats || 5) + ' seats'], ['fuel', fuel], ['gear', trans]].filter(x => x[1]);
   return `<article class="card ctile" style="${st || 'margin:0'}">
     <button type="button" class="cpic" onclick="${open}" aria-label="${esc(c.make)} in ${esc(c.city)}, ${ugx(c.daily)} per day">
       <div class="cimg">${carPic(c)}</div>
@@ -1252,7 +1254,7 @@ function publicView(){
               <div style="flex:1"><div style="font-weight:600;font-size:13px">Jinja</div><div class="muted" style="font-size:11.5px">Sun 22 Dec · 18:00</div></div>
             </div>
           </div>
-          <div class="line total" style="padding-top:12px;margin-top:6px"><span>Total</span><span>UGX 1,395,000</span></div>
+          <div class="line total" style="padding-top:12px;margin-top:6px"><span>Total</span><span>UGX 450,000</span></div>
         </div>
       </div>
     </header>
@@ -1583,7 +1585,7 @@ function carView(){
   const half = Math.ceil(q.total * S.settings.minPayPct / 100);
   return `<button class="link" onclick="navTo('browse')">← Back to cars</button>
     <div class="row" style="margin-top:12px;gap:16px"><div class="cimg" style="width:96px;height:96px;margin:0;flex:0 0 auto">${carPic(c)}</div>
-      <div style="flex:1;min-width:0"><h2>${esc(c.make)}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${esc(c.city)}</span>${stars(c.rating)}</div>${carSpecs(c) ? `<div class="muted" style="margin-top:4px;font-size:13px">${carSpecs(c)}</div>` : ''}${(c.features || []).length ? `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${c.features.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}${c.pickup ? `<div class="muted" style="margin-top:8px;font-size:13px">Pickup: ${esc(c.pickup)}</div>` : ''}${c.about ? `<p class="muted" style="margin-top:8px">${esc(c.about)}</p>` : ''}
+      <div style="flex:1;min-width:0"><h2>${esc(c.make)}</h2><div class="row" style="gap:8px;margin-top:4px"><span class="muted">${c.type} · ${c.seats} seats · ${c.trans} · ${esc(c.city)}</span>${c.rating && c.rating.count ? stars(c.rating) : ''}</div>${carSpecs(c) ? `<div class="muted" style="margin-top:4px;font-size:13px">${carSpecs(c)}</div>` : ''}${(c.features || []).length ? `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${c.features.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}${c.pickup ? `<div class="muted" style="margin-top:8px;font-size:13px">Pickup: ${esc(c.pickup)}</div>` : ''}${c.about ? `<p class="muted" style="margin-top:8px">${esc(c.about)}</p>` : ''}
         <div class="row" style="gap:6px;margin-top:8px">${c.insured ? `<span class="trust">${icon('shield')} Insured</span>` : '<span class="tag warn">Not insured</span>'}${c.fleet ? '<span class="trust info">DriveShare fleet</span>' : ''}</div>
       </div></div>
     ${gallery(c)}${trustStrip}
